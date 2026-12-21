@@ -1,0 +1,1 @@
+{ "name": "HubConst", "short_name": "HubConst", "description": "Build Better. Manage Smarter.", "start_url": "/", "display": "standalone", "background_color": "#45494e", "theme_color": "#45494e", "icons": [{ "src": "/hubconst-icon.png", "sizes": "176x176", "type": "image/png", "purpose": "any" }] }
