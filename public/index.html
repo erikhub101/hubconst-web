@@ -180,6 +180,12 @@ tr.grp td{background:var(--soft);font-size:13px;padding-block:8px;cursor:default
 .hero dt{color:#22e3f5}.hero dd{margin:0}
 dialog{border:0;padding:0;border-radius:12px;width:min(860px,96vw);max-height:92vh;background:var(--paper);color:var(--ink);box-shadow:0 20px 60px #0006}
 dialog::backdrop{background:#000b}
+dialog.dv{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;background:#2b2e32;color:#fff;display:flex;flex-direction:column;box-shadow:none}dialog.dv:not([open]){display:none}
+.dv .mvbar{flex:none}.dvs{flex:1;overflow:auto;padding:14px 10px 40px;display:flex;flex-direction:column;align-items:center;gap:14px;-webkit-overflow-scrolling:touch}
+.dvp{position:relative;background:#fff;box-shadow:0 4px 24px #0008;flex:none}.dvp canvas,.dvp img{display:block;width:100%;height:100%}.dvp span{position:absolute;right:6px;bottom:4px;font-size:11px;color:#666;background:#fffc;padding:0 4px;border-radius:3px}
+.dvpg{font-variant-numeric:tabular-nums;min-width:6.5em;text-align:center;font-size:14px}.dv .mvtools a{min-height:40px;display:inline-flex;align-items:center;padding:4px 10px;border-radius:8px;border:1px solid #ffffff33;background:#ffffff14;color:#fff;font-weight:600;text-decoration:none}
+.dvnote{font-size:13px;color:#cfd3d6;padding:6px 12px;background:#3a3e43}.dvnote button{background:none;border:0;color:#22e3f5;font:inherit;text-decoration:underline;cursor:pointer;padding:0 4px}
+@media(max-width:600px){.dv .mvbar{gap:6px}.dv .mvt{width:100%}.dv .dvhide{display:none}}
 .dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--paper);z-index:1}
 .db{padding:18px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
 .df{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:14px 20px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--paper)}
@@ -528,6 +534,52 @@ async function sheetCanvas(a){
   const L=await pdfjs();if(!pdfDocs[a.id])pdfDocs[a.id]=(async()=>{const r=await fetch('/_blob/'+encodeURIComponent(a.id));if(!r.ok)throw new Error('Could not load the PDF');return L.getDocument({data:new Uint8Array(await r.arrayBuffer()),isEvalSupported:false,useSystemFonts:true}).promise})();
   const doc=await pdfDocs[a.id],page=await doc.getPage(Math.min(doc.numPages,Math.max(1,a.page||1))),v0=page.getViewport({scale:1}),k=Math.min(4,3600/Math.max(v0.width,v0.height)),vp=page.getViewport({scale:k});
   c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=g();x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await page.render({canvasContext:x,viewport:vp}).promise;return c}
+
+/* ---------- in-app document viewer (specs, PDFs, images) ---------- */
+function attById(id){for(const it of s.items)for(const a of it.att||[])if(a.id===id)return{a,it};return null}
+function specRange(it,a){if(!it||it.m!=='spec')return null;const st=Math.max(1,Number(it.f?.page||a.page)||1);const nx=byMod('spec').filter(x=>x.id!==it.id&&x.status!=='Superseded'&&(x.att||[]).some(b=>b.id===a.id)).map(x=>Number(x.f?.page)||0).filter(p=>p>st).sort((p,q)=>p-q)[0];return{st,en:nx?nx-1:0}}
+async function openDoc(a,o={}){
+  const d=document.createElement('dialog');d.className='dv';d.setAttribute('aria-label','Document viewer');document.body.appendChild(d);
+  const href='/_blob/'+encodeURIComponent(a.id)+(o.start>1?'#page='+o.start:'');
+  d.innerHTML=`<div class="mvbar"><div class="mvt">${o.no?`<b>${esc(o.no)}</b>`:''}${esc(o.title||a.name||'Document')}</div><div class="mvtools"><button type="button" data-a="prev" aria-label="Previous page">◀</button><span class="dvpg" aria-live="polite">…</span><button type="button" data-a="next" aria-label="Next page">▶</button><button type="button" data-a="out" aria-label="Zoom out">−</button><button type="button" data-a="fit">Fit</button><button type="button" data-a="in" aria-label="Zoom in">+</button><a class="dvhide" href="${href}" target="_blank" rel="noopener">New tab</a><button type="button" class="pri" data-a="x">Close</button></div></div><div class="dvnote" hidden></div><div class="dvs" tabindex="0"><p style="color:#fff">Opening…</p></div>`;
+  const sc=d.querySelector('.dvs'),pg=d.querySelector('.dvpg'),note=d.querySelector('.dvnote');let z=1,pages=[],obs,cur=0,doc=null,rng=o.range||null,whole=false;
+  const close=()=>{obs?.disconnect();d.close();d.remove()};d.addEventListener('cancel',e=>{e.preventDefault();close()});d.querySelector('[data-a=x]').onclick=close;
+  d.showModal();
+  if(isImg(a)){sc.innerHTML=`<div class="dvp" style="width:min(100%,1400px)"><img src="/_blob/${encodeURIComponent(a.id)}" alt="${esc(a.name||'')}"></div>`;pg.textContent='';d.querySelectorAll('[data-a=prev],[data-a=next]').forEach(b=>b.hidden=true);
+    const im=sc.querySelector('.dvp');const zz=k=>{z=k==='fit'?1:Math.min(5,Math.max(.4,z*(k==='in'?1.25:.8)));im.style.width=z===1?'min(100%,1400px)':(Math.round(sc.clientWidth*z))+'px'};
+    d.querySelectorAll('[data-a=in],[data-a=out],[data-a=fit]').forEach(b=>b.onclick=()=>zz(b.dataset.a));return}
+  try{const L=await pdfjs();if(!pdfDocs[a.id])pdfDocs[a.id]=(async()=>{const r=await fetch('/_blob/'+encodeURIComponent(a.id));if(!r.ok)throw new Error('Could not load the PDF');return L.getDocument({data:new Uint8Array(await r.arrayBuffer()),isEvalSupported:false,useSystemFonts:true}).promise})();doc=await pdfDocs[a.id]}
+  catch(e){sc.innerHTML=`<p style="color:#fff;max-width:520px">This file could not be shown here (${esc(e?.message||'error')}). <a href="${href}" target="_blank" rel="noopener" style="color:#22e3f5">Open it in a new tab</a>.</p>`;return}
+  const N=doc.numPages;
+  const build=async()=>{obs?.disconnect();const st=rng&&!whole?rng.st:1,en=rng&&!whole?(rng.en&&rng.en>=st?Math.min(rng.en,N):N):N;
+    note.hidden=!rng;if(rng)note.innerHTML=whole?`Showing the whole file (${N} pages). <button type="button" data-a="sec">Show only this section</button>`:`Showing pages ${st}–${en} of ${N} (this section). <button type="button" data-a="whole">Show the whole file</button>`;
+    note.querySelector('button')?.addEventListener('click',()=>{whole=!whole;build()});
+    const p1=await doc.getPage(st),v=p1.getViewport({scale:1}),ar=v.height/v.width;
+    sc.innerHTML='';pages=[];for(let n=st;n<=en;n++){const el=document.createElement('div');el.className='dvp';el.dataset.n=n;el.innerHTML=`<span>${n}</span>`;sc.appendChild(el);pages.push(el)}
+    const size=()=>{const w=Math.min(sc.clientWidth-20,z===1?1100:99999)*z;for(const el of pages){el.style.width=Math.round(z===1?Math.min(sc.clientWidth-20,1100):w)+'px';el.style.height=Math.round(parseFloat(el.style.width)*(el.dataset.ar||ar))+'px'}};size();d._size=size;
+    const draw=async el=>{const n=+el.dataset.n,want=Math.round(el.clientWidth*(devicePixelRatio||1));if(el._w===want||el._busy)return;el._busy=1;try{const p=await doc.getPage(n),v1=p.getViewport({scale:1});el.dataset.ar=v1.height/v1.width;const k=Math.min(want/v1.width,4000/Math.max(v1.width,v1.height)),vp=p.getViewport({scale:k});const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await p.render({canvasContext:x,viewport:vp}).promise;el.querySelector('canvas')?.remove();el.prepend(c);el._w=want;el.style.height=Math.round(el.clientWidth*v1.height/v1.width)+'px'}catch(e){}el._busy=0};
+    obs=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)draw(e.target)},{root:sc,rootMargin:'600px 0px'});pages.forEach(el=>obs.observe(el));
+    d._redraw=()=>{size();pages.forEach(el=>{el._w=0;obs.unobserve(el);obs.observe(el)})};
+    sc.scrollTop=0;upd()};
+  const upd=()=>{const top=sc.scrollTop+sc.clientHeight*0.3;let i=0;for(let k=0;k<pages.length;k++)if(pages[k].offsetTop<=top)i=k;cur=i;const n=pages[i]?.dataset.n;pg.textContent=n?`Page ${n} / ${N}`:''};
+  sc.addEventListener('scroll',upd,{passive:true});
+  const go=k=>{const el=pages[Math.min(pages.length-1,Math.max(0,cur+k))];if(el)sc.scrollTo({top:el.offsetTop-10,behavior:'smooth'})};
+  d.querySelector('[data-a=prev]').onclick=()=>go(-1);d.querySelector('[data-a=next]').onclick=()=>go(1);
+  const zoom=k=>{const fr=sc.scrollTop/Math.max(1,sc.scrollHeight);z=k==='fit'?1:Math.min(4,Math.max(.5,z*(k==='in'?1.25:.8)));d._redraw?.();sc.scrollTop=fr*sc.scrollHeight};
+  d.querySelectorAll('[data-a=in],[data-a=out],[data-a=fit]').forEach(b=>b.onclick=()=>zoom(b.dataset.a));
+  sc.addEventListener('wheel',e=>{if(e.ctrlKey){e.preventDefault();zoom(e.deltaY<0?'in':'out')}},{passive:false});
+  d.addEventListener('keydown',e=>{if(e.target.closest('button,a'))return;if(e.key==='PageDown'||e.key==='ArrowRight'){e.preventDefault();go(1)}else if(e.key==='PageUp'||e.key==='ArrowLeft'){e.preventDefault();go(-1)}});
+  const ro=new ResizeObserver(()=>{if(z===1)d._redraw?.()});ro.observe(sc);d.addEventListener('close',()=>ro.disconnect());
+  if(!rng&&o.start>1)rng=null;
+  await build();
+  if(!rng&&o.start>1){const el=pages[o.start-1];if(el)sc.scrollTop=el.offsetTop-10}
+  sc.focus();
+}
+document.addEventListener('click',e=>{const ln=e.target.closest('a[href^="/_blob/"]');if(!ln||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;if(ln.closest('dialog.dv'))return;
+  const m=ln.getAttribute('href').match(/^\/_blob\/([^#?]+)(?:#page=(\d+))?/);if(!m)return;const id=decodeURIComponent(m[1]),f=attById(id);const a=f?f.a:{id,name:ln.textContent.trim()};
+  const isPdf=/pdf/i.test(a.type||'')||/\.pdf$/i.test(a.name||'');if(!isPdf&&!isImg(a))return;e.preventDefault();
+  const pgN=Number(m[2])||1,host=f&&f.it.m==='spec'&&(Number(f.it.f?.page)||1)===pgN?f.it:(f?byMod('spec').find(x=>(x.att||[]).some(b=>b.id===id)&&(Number(x.f?.page)||1)===pgN):null)||(f&&f.it.m!=='spec'?f.it:null);
+  const sm=host&&host.m==='spec';openDoc(a,{start:pgN,range:sm?specRange(host,a):null,no:sm?host.f?.sec:host&&MOD[host.m]?num(MOD[host.m],host):'',title:sm?host.f?.title:a.name})},true);
 function cloudPath(x1,y1,x2,y2,r){const X=Math.min(x1,x2),Y=Math.min(y1,y2),W=Math.abs(x2-x1),H=Math.abs(y2-y1);if(W<1||H<1)return'';
   const pts=[];const edge=(ax,ay,bx,by)=>{const L=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.round(L/(2*r)));for(let i=1;i<=n;i++)pts.push([ax+(bx-ax)*i/n,ay+(by-ay)*i/n])};
   edge(X,Y,X+W,Y);edge(X+W,Y,X+W,Y+H);edge(X+W,Y+H,X,Y+H);edge(X,Y+H,X,Y);
@@ -830,7 +882,7 @@ function viewLog(m){
     else if(m.id==='photo'){box.innerHTML=`<div class="pgrid">${L.map(it=>{const a=(it.att||[]).find(isImg);return`<div class="card ph" tabindex="0" data-i="${esc(it.id)}"><div class="im">${a?`<img loading="lazy" src="${attUrl(a)}" alt="${esc(it.f?.caption||'Site photo')}">`:'No image'}</div><div class="c"><b>${esc(it.f?.caption||'No caption')}</b><span>${fmtD(it.f?.date)}${it.f?.loc?' · '+esc(it.f.loc):''}</span></div></div>`}).join('')}</div>`}
     else{
       const sk=k=>{const so=s.sort;return so&&so.k===k?(so.d>0?' ▲':' ▼'):''};
-      const ROW=it=>`<tr tabindex="0" data-i="${esc(it.id)}">${m.pre?`<td class="no">${esc(num(m,it))}</td>`:''}${cols.map(c=>{const v=it.f?.[c.k];const late=c.t===D&&m.due.includes(c.k)&&isLate(m,it)&&dueOf(m,it)===v;return c.t===M?`<td class="dt" style="text-align:right">${money(v)}</td>`:c.t===D?`<td class="dt${late?' late':''}">${fmtD(v)}${late?' · overdue':''}</td>`:`<td${c.k===m.fields[0].k&&!m.pre?' class="no"':''}>${esc(v)}</td>`}).join('')}${m.st?`<td>${stamp(m,it)}</td>`:''}<td class="clip">${(it.att||[]).length?((m.id==='dwg'||m.id==='spec')?`<a href="${attUrl(it.att[0])}" target="_blank" rel="noopener">Open ${esc(ext(it.att[0]))}</a>${m.id==='dwg'?` <button type="button" class="mkb" data-mko="${esc(it.id)}">Mark up${(it.mk||[]).length?' · '+it.mk.length:''}</button>`:''}`:'📎 '+it.att.length):''}</td></tr>`;
+      const ROW=it=>`<tr tabindex="0" data-i="${esc(it.id)}">${m.pre?`<td class="no">${esc(num(m,it))}</td>`:''}${cols.map(c=>{const v=it.f?.[c.k];const late=c.t===D&&m.due.includes(c.k)&&isLate(m,it)&&dueOf(m,it)===v;return c.t===M?`<td class="dt" style="text-align:right">${money(v)}</td>`:c.t===D?`<td class="dt${late?' late':''}">${fmtD(v)}${late?' · overdue':''}</td>`:`<td${c.k===m.fields[0].k&&!m.pre?' class="no"':''}>${esc(v)}</td>`}).join('')}${m.st?`<td>${stamp(m,it)}</td>`:''}<td class="clip">${(it.att||[]).length?((m.id==='dwg'||m.id==='spec')?`<a href="${attUrl(m.id==='spec'&&it.f?.page>1?{...it.att[0],page:it.f.page}:it.att[0])}" target="_blank" rel="noopener">${m.id==='spec'?'Open section':'Open '+esc(ext(it.att[0]))}</a>${m.id==='dwg'?` <button type="button" class="mkb" data-mko="${esc(it.id)}">Mark up${(it.mk||[]).length?' · '+it.mk.length:''}</button>`:''}`:'📎 '+it.att.length):''}</td></tr>`;
       const GK=m.id==='dwg'?'disc':m.id==='spec'?'div':null,gOrd=GK==='disc'?DISC:DIV,gName=v=>GK==='div'?(v?'Division '+v.replace(/^(\d{2}) /,'$1 · '):'No division'):(v||'No discipline');
       let rowsH;if(GK){const grp={};for(const it of L)(grp[it.f?.[GK]||'']||=[]).push(it);const keys=Object.keys(grp).sort((a,b)=>(a?gOrd.indexOf(a):999)-(b?gOrd.indexOf(b):999)||a.localeCompare(b));
         rowsH=keys.map(k=>`<tr class="grp"><td colspan="99"><b>${esc(gName(k))}</b> <span>${grp[k].length} ${GK==='disc'?'sheet':'section'}${grp[k].length===1?'':'s'}</span></td></tr>`+grp[k].map(ROW).join('')).join('')}
