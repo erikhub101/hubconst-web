@@ -628,7 +628,7 @@ function openMarkup(it){
   box.innerHTML=`<div class="mvbar"><div class="mvt mvnav"><button type="button" id="mvPrev" aria-label="Previous sheet"${pos>0?'':' disabled'}>◀</button><select id="mvSheet" aria-label="Go to sheet">${ord.map(o=>`<option value="${esc(o.id)}"${o.id===it.id?' selected':''}>${esc((o.f?.sheet||'—')+'  '+(o.f?.title||''))}</option>`).join('')}</select><button type="button" id="mvNext" aria-label="Next sheet"${pos<ord.length-1?'':' disabled'}>▶</button><span class="mvcount">${pos+1} of ${ord.length}</span></div>
    <div class="mvtools" role="toolbar" aria-label="Markup tools">${MKT.filter(t=>can||t[0]==='pan').map(t=>`<button type="button" data-t="${t[0]}">${t[1]}</button>`).join('')}
    ${can?`<span class="mvcol">${MKC.map(c=>`<button type="button" data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0]}"></button>`).join('')}</span><button type="button" id="mvUndo">Undo</button>`:''}
-   ${cmpList(it).length?'<button type="button" id="mvCmp">Compare</button>':''}<button type="button" id="mvFit">Fit</button>${s.dl?'<button type="button" id="mvPdf">PDF</button>':''}<button type="button" id="mvList">Notes</button><button type="button" class="pri" id="mvX">Close</button></div></div><div class="mvcmp hide" id="mvCmpBar"></div>
+   ${cmpList(it).length?'<button type="button" id="mvCmp">Compare</button>':''}<button type="button" id="mvFit">Fit</button><button type="button" id="mvSet" title="Page through the whole uploaded file">Whole set</button>${s.dl?'<button type="button" id="mvPdf">PDF</button>':''}<button type="button" id="mvList">Notes</button><button type="button" class="pri" id="mvX">Close</button></div></div><div class="mvcmp hide" id="mvCmpBar"></div>
    <div class="mvbody"><div class="mvport" id="mvPort"><div class="mvstage" id="mvStage"><div class="mvload">Loading sheet…</div></div><div class="mvpop hide" id="mvPop"></div></div><aside class="mvside" id="mvSide"></aside></div>`;
   const port=box.querySelector('#mvPort'),stage=box.querySelector('#mvStage'),pop=box.querySelector('#mvPop'),side=box.querySelector('#mvSide');
   const setT=()=>{box.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===tool)));box.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===col)));port.dataset.tool=tool};
@@ -676,7 +676,7 @@ function openMarkup(it){
   const close=()=>{removeEventListener('keydown',kd);box.remove()};
   const kd=e=>{if(!e.target.closest('textarea,input,select')){if(e.key==='PageDown'){go(ord[pos+1]);return}if(e.key==='PageUp'){go(ord[pos-1]);return}}if(e.key==='Escape'){if(!pop.classList.contains('hide'))hidePop();else close()}if((e.key==='Delete'||e.key==='Backspace')&&sel&&can&&!e.target.closest('textarea,input'))del(sel)};addEventListener('keydown',kd);
   box.querySelector('#mvX').onclick=close;
-  const go=o=>{if(o&&o.id!==it.id){close();openMarkup(o)}};box.querySelector('#mvSheet').onchange=e=>go(ord.find(x=>x.id===e.target.value));box.querySelector('#mvPrev').onclick=()=>go(ord[pos-1]);box.querySelector('#mvNext').onclick=()=>go(ord[pos+1]);box.querySelector('#mvFit').onclick=fit;box.querySelector('#mvList').onclick=()=>box.classList.toggle('noside');
+  const go=o=>{if(o&&o.id!==it.id){close();openMarkup(o)}};box.querySelector('#mvSheet').onchange=e=>go(ord.find(x=>x.id===e.target.value));box.querySelector('#mvPrev').onclick=()=>go(ord[pos-1]);box.querySelector('#mvNext').onclick=()=>go(ord[pos+1]);box.querySelector('#mvFit').onclick=fit;box.querySelector('#mvSet').onclick=()=>{const a=sheetAtt(it);if(a)openDoc(a,{start:Number(a.page)||1,no:it.f?.sheet||'',title:(it.f?.set?it.f.set+' · ':'')+(a.name||'Drawing set')})};box.querySelector('#mvList').onclick=()=>box.classList.toggle('noside');
   const ub=box.querySelector('#mvUndo');if(ub)ub.onclick=async()=>{const u=undo.pop();if(!u){toast('Nothing to undo');return}let L=cur();if(u.add)L=L.filter(m=>m.id!==u.add);else if(u.del)L=[...L,u.set];else L=L.map(m=>m.id===u.set.id?u.set:m);sel=null;hidePop();await save(L)};
   const pb=box.querySelector('#mvPdf');if(pb)pb.onclick=async()=>{if(!canvas)return;toast('Making PDF…');try{
     const svgS=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${mkSvg(cur(),W,H,null)}</svg>`,img=new Image();img.src=URL.createObjectURL(new Blob([svgS],{type:'image/svg+xml'}));await img.decode();
@@ -864,7 +864,7 @@ function viewLog(m){
   ${m.id==='member'?`<div class="card pane" style="margin-bottom:14px"><h3 style="margin-bottom:6px">How access works</h3><p class="sub" style="margin:0 0 8px">Invite each person with the Share button at the top of this page, and pick the sharing level that matches their access level here.</p><div class="scroll"><table><thead><tr><th>Access level</th><th>Share as</th><th>What they can do</th></tr></thead><tbody><tr style="cursor:default"><td><b>Admin</b></td><td>Editor</td><td>Everything, including bid amounts, change orders, purchase orders, budgets, cost codes, members and project info. With the Subs &amp; Billing add-on: subcontracts, W-9s, schedule of values, pay applications and lien waivers.</td></tr><tr style="cursor:default"><td><b>Project team</b></td><td>Contributor</td><td>View and edit bid packages and bidders, the schedule, field records, timesheets, T&amp;M tickets, closeout, plan room and documents, and insurance certificates with the add-on. Bid amounts and cost data are hidden.</td></tr><tr style="cursor:default"><td><b>Viewer</b></td><td>Viewer</td><td>Read bid package dates and documents (not bidders), the schedule, field records, plan room and documents. Cannot change anything. Cost data is hidden.</td></tr></tbody></table></div></div>`:''}
   ${bulk?`<p class="sub" style="margin:-6px 0 14px">${m.id==='dwg'?`Upload a single sheet or a whole drawing set PDF. HubConst reads each page’s title block for the drawing number, title and date, makes one register entry per sheet and files it under its discipline section. A newer sheet with the same number marks the older one Superseded.${s.sample?` <label class="aiop"><input type="checkbox" id="useAI"${s.useAI?' checked':''}> Read title blocks with Claude (more accurate)</label>`:''}`:m.id==='spec'?'Upload a whole project manual PDF or single sections. HubConst finds each “SECTION 08 71 00” heading, makes one entry per section with its page, and files it under its CSI division.':m.id==='doc'?'Each file you upload becomes its own document record. Add an expiration date to permits and insurance certificates and they turn red when they lapse.':'Each photo you upload becomes its own record, dated today. Click one to add a caption and location.'}</p>`:''}
   <div class="tools"><input type="search" id="q" placeholder="Search ${m.name.toLowerCase()}" value="${esc(s.q)}" aria-label="Search">${m.st?`<select id="sf" aria-label="Filter by status">${opts}</select>`:''}<button class="btn" id="csv">Export CSV</button>${s.dl?'<button class="btn" id="pdfLog">Download PDF</button>':''}${MAILABLE.includes(m.id)?'<button class="btn" id="mailLog">Email list</button>':''}${m.id==='dwg'?`<span class="seg" role="group" aria-label="View"><button type="button" data-dv="grid" aria-pressed="${s.dv!=='list'}">Sheets</button><button type="button" data-dv="list" aria-pressed="${s.dv==='list'}">List</button></span>`:''}${m.id==='meet'?`<span class="seg" role="group" aria-label="View"><button type="button" data-mv="list" aria-pressed="${s.mv!=='ai'}">Meetings</button><button type="button" data-mv="ai" aria-pressed="${s.mv==='ai'}">Action items log</button></span>`:''}${m.id==='sched'?`<span class="seg" role="group" aria-label="View"><button type="button" data-gv="gantt" aria-pressed="${s.gv==='gantt'}">Gantt</button><button type="button" data-gv="list" aria-pressed="${s.gv==='list'}">List</button></span>${s.gv==='gantt'?`<span class="seg" role="group" aria-label="Zoom">${[['d','Days'],['w','Weeks'],['m','Months']].map(z=>`<button type="button" data-gz="${z[0]}" aria-pressed="${s.gz===z[0]}">${z[1]}</button>`).join('')}</span>`:''}`:''}</div>
-  ${m.id==='dwg'||m.id==='spec'?'<div class="secs scroll" id="secs" role="group" aria-label="Sections"></div>':''}<div id="list"></div>`;
+  ${m.id==='dwg'?'<div id="setBar"></div>':''}${m.id==='dwg'||m.id==='spec'?'<div class="secs scroll" id="secs" role="group" aria-label="Sections"></div>':''}<div id="list"></div>`;
   if(m.st)$('#sf').value=s.sf;
   const draw=()=>{
     const L=filtered(m),all=byMod(m.id).length,box=$('#list');
@@ -896,6 +896,9 @@ function viewLog(m){
     box.querySelectorAll('[data-i]').forEach(el=>{const go=e=>{if(e.target.closest('a,button'))return;editItem(m,s.items.find(i=>i.id===el.dataset.i))};el.onclick=go;el.onkeydown=e=>{if(e.key==='Enter')go(e)}});
   };
   s.redraw=draw;draw();
+  if(m.id==='dwg'&&canWrite('dwg'))setPages().then(L=>{const bar=$('#setBar');if(!bar||!L.length)return;const tot=L.reduce((x,y)=>x+y.n,0);
+    bar.innerHTML=`<div class="warn" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-left-color:var(--blue2)"><span style="flex:1;min-width:220px">${L.length===1?`<b>${esc(L[0].it.f?.title||L[0].it.f?.sheet||'A drawing file')}</b> has ${L[0].n} pages but is filed as one drawing.`:`${L.length} drawing files have ${tot} pages but are each filed as one drawing.`} Split ${L.length===1?'it':'them'} so every sheet gets its own entry, number and thumbnail. Nothing is uploaded again.</span><button type="button" class="btn pri" id="splitBtn">Split into sheets</button></div>`;
+    $('#splitBtn').onclick=async()=>{const b=$('#splitBtn');b.disabled=true;b.textContent='Splitting…';let made=0;for(const x of L)made+=await splitSet(x.it);bar.innerHTML='';toast(made+' sheets filed from '+L.length+' set'+(L.length>1?'s':''))}});
   $('#q').oninput=e=>{s.q=e.target.value;draw()};
   const ua=$('#useAI');if(ua)ua.onchange=e=>{s.useAI=e.target.checked};
   if(m.st)$('#sf').onchange=e=>{s.sf=e.target.value;draw()};
@@ -1204,15 +1207,15 @@ async function readDrawings(file,prog){
     if(useAI){try{prog('Reading title block');const a=await askTitleBlock(await cropsOf(await imgCanvas(file)));if(a&&a.sheet)r={...r,...Object.fromEntries(Object.entries(a).filter(([,v])=>v)),how:'Claude'}}catch(e){}}
     return[r]}
   if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name))return[{...fromName,date:'',rev:'',how:'file name'}];
-  const doc=await openPdf(file),N=doc.numPages;
+  const doc=file._doc||await openPdf(file),N=doc.numPages;
   for(let p=1;p<=N;p++){prog(`Reading sheet ${p} of ${N}`);const page=await doc.getPage(p);let g={sheet:'',title:'',date:''};
     try{g=await guessFromText(page)}catch(e){}
     let r={sheet:g.sheet,title:g.title,date:g.date,rev:'',how:g.sheet?'sheet text':''};
     if(useAI&&!s.aiOff){try{const a=await askTitleBlock(await pageCrops(page),g);if(a&&(a.sheet||a.title)){r={sheet:a.sheet||r.sheet,title:a.title||r.title,date:a.date||r.date,rev:a.rev,how:'Claude'}}}catch(e){}}
     if(N===1){r.sheet=r.sheet||fromName.sheet;r.title=r.title||fromName.title}
     if(!r.title&&!r.sheet)r.title=N>1?`${base} p.${p}`:base;
-    r.title=tcase(r.title);r.page=N>1?p:0;res.push(r);page.cleanup()}
-  doc.destroy();return res}
+    r.title=tcase(r.title);r.page=N>1?p:0;res.push(r);if(!file._doc)page.cleanup()}
+  if(!file._doc)doc.destroy();return res}
 /* splits a spec book into sections from "SECTION 08 71 00" headings */
 async function readSpecs(file,prog){
   const base=fileBase(file.name),one=()=>{const x=base.match(/^(\d{2}\s?\d{2}\s?\d{2}(?:\.\d+)?)\s*[-–]?\s*(.*)$/);return[{sec:x?x[1].replace(/^(\d{2})\s?(\d{2})\s?(\d{2})/,'$1 $2 $3'):'',title:x?x[2]||base:base,page:0,date:''}]};
@@ -1225,13 +1228,28 @@ async function readSpecs(file,prog){
     if(hit&&(!cur||cur.sec!==hit.sec)){cur={...hit,title:tcase(hit.title.replace(/\s+-\s*\d+$/,'')),page:p,date:findDates(lines.slice(0,60).join(' ')).sort().at(-1)||''};out.push(cur)}
     page.cleanup()}
   doc.destroy();return out.length?out:one()}
+
+/* ---------- split an already-uploaded drawing set into one entry per sheet ---------- */
+async function loadDoc(a){const L=await pdfjs();if(!pdfDocs[a.id])pdfDocs[a.id]=(async()=>{const r=await fetch('/_blob/'+encodeURIComponent(a.id));if(!r.ok)throw new Error('Could not load the PDF');return L.getDocument({data:new Uint8Array(await r.arrayBuffer()),isEvalSupported:false,useSystemFonts:true}).promise})();try{return await pdfDocs[a.id]}catch(e){delete pdfDocs[a.id];throw e}}
+const isPdfA=a=>!!a&&(/pdf/i.test(a.type||'')||/\.pdf$/i.test(a.name||''));
+function unsplit(){const used=new Set();for(const d of byMod('dwg'))for(const a of d.att||[])if(Number(a.page)>0)used.add(a.id);
+  return byMod('dwg').filter(d=>d.status!=='Void'&&!Number(d.f?.page)&&(()=>{const a=sheetAtt(d);return isPdfA(a)&&!Number(a.page)&&!used.has(a.id)})())}
+async function setPages(){const out=[];for(const it of unsplit()){try{const doc=await loadDoc(sheetAtt(it));if(doc.numPages>1)out.push({it,n:doc.numPages})}catch(e){}}return out}
+async function splitSet(it){const a=sheetAtt(it),base=fileBase(a.name||'Drawing set');let doc;try{doc=await loadDoc(a)}catch(e){toast('Could not open the set: '+(e?.message||'error'));return 0}
+  const N=doc.numPages;if(N<2)return 0;let sheets;try{sheets=await readDrawings({name:a.name||'set.pdf',type:'application/pdf',_doc:doc},x=>toast(x))}catch(e){sheets=Array.from({length:N},(_,i)=>({sheet:'',title:`${base} p.${i+1}`,date:'',page:i+1}))}
+  const t=today(),now=Date.now();let n=nextN(MOD.dwg),made=0;
+  for(const r0 of sheets){const F={sheet:r0.sheet||'',title:r0.title||`${base} p.${r0.page}`,revDate:r0.date||it.f?.revDate||t,page:r0.page};const dd=discOf(r0.sheet);if(dd)F.disc=dd;if(r0.rev)F.rev=r0.rev;if(it.f?.set)F.set=it.f.set;
+    if(!r0.sheet)F.notes='Drawing number not found in the title block. Check and fill in.';Object.keys(F).forEach(k=>F[k]===''&&delete F[k]);
+    const first=r0.page===1,id=first?it.id:newId(),docu={...(first?Object.fromEntries(Object.entries(it).filter(([k])=>k!=='id')):{}),p:s.pid,m:'dwg',n:first?it.n:n++,status:'Current',f:F,att:[{...a,page:r0.page}],c:first?it.c:now,u:now};
+    await s.db.collection('items').doc(id).set(docu);made++;if(F.sheet)await supersede(id,F.sheet)}
+  return made}
 async function bulkUpload(m,files){
   if(!files.length)return;let done=0,made=0,n=nextN(m);const t=today(),say=x=>toast(x);
   for(const file of files){
     const pre=`File ${done+1} of ${files.length}: `;say(pre+'uploading '+file.name);
     try{const r=await s.assets.upload(file),att0={id:r.id,name:file.name,type:file.type||r.contentType,size:r.sizeBytes},base=fileBase(file.name),now=Date.now();
       const put=async(F,status,page)=>{const id=newId();await s.db.collection(COLL(m.id)).doc(id).set({p:s.pid,m:m.id,n:n++,status,f:F,att:[page?{...att0,page}:att0],c:now,u:now});made++;return id};
-      if(m.id==='dwg'){let sheets;try{sheets=await readDrawings(file,x=>say(pre+x))}catch(e){sheets=[{...sheetFromName(base),date:'',rev:'',how:'file name'}]}
+      if(m.id==='dwg'){let sheets;try{sheets=await readDrawings(file,x=>say(pre+x))}catch(e){sheets=[{...sheetFromName(base),date:'',rev:'',how:'file name'}];toast(`Could not read the pages of ${file.name} (${e?.message||'error'}). It was added as one drawing; open Drawings and press Split into sheets to try again.`)}
         for(const r0 of sheets){const F={sheet:r0.sheet||'',title:r0.title||base,revDate:r0.date||t};const d=discOf(r0.sheet);if(d)F.disc=d;if(r0.rev)F.rev=r0.rev;if(r0.page)F.page=r0.page;
           if(!r0.sheet)F.notes='Drawing number not found in the title block. Check and fill in.';else if(!r0.date)F.notes='Drawing date not found; set to the upload date.';
           Object.keys(F).forEach(k=>F[k]===''&&delete F[k]);const id=await put(F,'Current',r0.page);if(F.sheet)await supersede(id,F.sheet)}}
