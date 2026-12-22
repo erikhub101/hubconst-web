@@ -338,7 +338,7 @@ const attUrl=a=>'/_blob/'+encodeURIComponent(a.id)+(a.page>1?'#page='+Number(a.p
 const isImg=a=>/^image\//.test(a.type||'')||/\.(jpe?g|png|gif|webp)$/i.test(a.name||'');
 const ext=a=>((a.name||'').split('.').pop()||'file').slice(0,4).toUpperCase();
 
-let tT;function toast(msg,undo){$('#tmsg').textContent=msg;const b=$('#tbtn');b.classList.toggle('hide',!undo);b.onclick=()=>{undo();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),undo?9000:4000)}
+let tT;function toast(msg,undo){let ms=0;if(typeof undo==='number'){ms=undo;undo=null}$('#tmsg').textContent=msg;const b=$('#tbtn');b.classList.toggle('hide',!undo);b.onclick=()=>{undo();$('#toast').classList.remove('on')};$('#toast').classList.add('on');clearTimeout(tT);tT=setTimeout(()=>$('#toast').classList.remove('on'),ms||(undo?9000:4000))}
 
 /* ---------- navigation ---------- */
 function renderRail(){
@@ -811,7 +811,7 @@ function bidWire(m,it,bd,ad,ro,dlg){
   const drawAd=()=>{if(!$('#adBox'))return;$('#adBox').innerHTML=(ad.length?'':'<p class="sub" style="margin:0">No addenda yet. Attach the addendum file below and list it here.</p>')+ad.map((x,i)=>`<div class="adr" data-r="${i}"><input data-k="no" aria-label="Addendum number" placeholder="No." value="${esc(x.no||'')}"${ro?' readonly':''}><input data-k="date" type="date" aria-label="Date" value="${esc(x.date||'')}"${ro?' readonly':''}><input data-k="desc" aria-label="Description" placeholder="What changed" value="${esc(x.desc||'')}"${ro?' readonly':''}>${it&&canBidders()?`<button type="button" class="btn" data-adm="${i}">Email</button>`:'<span></span>'}${ro?'<span></span>':`<button type="button" class="btn" data-del="${i}" aria-label="Remove addendum">×</button>`}</div>`).join('');
     $('#adBox').querySelectorAll('[data-k]').forEach(el=>{const i=+el.closest('[data-r]').dataset.r;el.addEventListener('input',()=>{ad[i][el.dataset.k]=el.value});el.addEventListener('change',()=>{ad[i][el.dataset.k]=el.value})});
     $('#adBox').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ad.splice(+b.dataset.del,1);drawAd()});
-    $('#adBox').querySelectorAll('[data-adm]').forEach(b=>b.onclick=()=>compose(bidAddendum({...it,bd},ad[+b.dataset.adm]),ro?null:logBid(it)))};
+    $('#adBox').querySelectorAll('[data-adm]').forEach(b=>b.onclick=()=>compose(bidAddendum({...it,bd},ad[+b.dataset.adm]),ro?null:logBid(it),{coll:COLL('bid'),id:it.id,kind:'addendum'}))};
   drawBd();drawAd();
   if($('#bdAdd'))$('#bdAdd').onclick=()=>{bd.push({co:'',contact:'',email:'',st:'Invited'});drawBd();$('#bdBox').querySelector('.bdr:last-child [data-k=co]')?.focus()};
   if($('#bdMem'))$('#bdMem').onclick=()=>{const tr=$('#f_trade')?.value;const mem=byMod('member').filter(x=>x.f?.email&&['Subcontractor','Supplier'].includes(x.f?.role)&&(!tr||!x.f?.trade||x.f.trade===tr));const have=new Set(bd.map(b=>(b.email||'').toLowerCase()));let k=0;
@@ -829,14 +829,15 @@ function bidWire(m,it,bd,ad,ro,dlg){
     const on=$('#blOn');if(on)on.onclick=async()=>{on.disabled=true;try{const t=newToken();await s.db.collection(COLL('bid')).doc(it.id).update({share:t,u:Date.now()});it.share=t;dlg.close();editItem(m,s.items.find(i=>i.id===it.id)||it);toast('Bidder link created')}catch(e){on.disabled=false;toast('Could not create the link: '+(e?.message||e?.code||'error'))}};
     const off=$('#blOff');if(off)off.onclick=async()=>{if(!off.classList.contains('arm')){off.classList.add('arm');off.textContent='Confirm: turn off';return}try{await s.db.collection(COLL('bid')).doc(it.id).update({share:null,u:Date.now()});it.share=null;dlg.close();editItem(m,s.items.find(i=>i.id===it.id)||it);toast('Bidder link turned off')}catch(e){toast('Could not turn off the link: '+(e?.message||e?.code||'error'))}}}
   const box=$('#bidMailBox');if(box&&it){const nx=bidRemNext(it),F=it.f||{};
-    box.innerHTML=`<p style="margin:0 0 8px">${!F.invited?'Invitations not sent yet.':'Invitations sent '+fmtD(F.invited)+'.'} ${bidRemDue(it)?'<b class="late">Reminder due now.</b>':bidActive(it)&&nx&&F.due>=today()?'Next reminder: <b>'+fmtD(nx)+'</b>.':''} ${(F.remCount||0)} reminder${(F.remCount||0)===1?'':'s'} sent${F.lastRem?', last on '+fmtD(F.lastRem):''}. Reminders go out ${bidDays(it).join(', ')} day${bidDays(it).length===1&&bidDays(it)[0]===1?'':'s'} before the due date and on the due day.</p>
+    box.innerHTML=`<p style="margin:0 0 8px">${!F.invited?'Invitations not sent yet.':'Invitations sent '+fmtD(F.invited)+'.'} ${bidRemDue(it)?'<b class="late">Reminder due now.</b>':bidActive(it)&&nx&&F.due>=today()?'Next reminder: <b>'+fmtD(nx)+'</b>.':''} ${(F.remCount||0)} reminder${(F.remCount||0)===1?'':'s'} sent${F.lastRem?', last on '+fmtD(F.lastRem):''}. Reminders go out ${bidDays(it).join(', ')} day${bidDays(it).length===1&&bidDays(it)[0]===1?'':'s'} before the due date and on the due day.${F.autoRem&&isWeb()&&window.hcMail?.on?' <b>HubConst emails them automatically</b> (early morning) to bidders who have not said no or sent a bid.':''}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn${F.invited?'':' pri'}" id="bidInv">Email invitation (BCC)</button><button type="button" class="btn${bidRemDue(it)?' pri':''}" id="bidRem">Email reminder (BCC)</button></div>
     <p class="sub" style="margin:8px 0 0;font-size:14px">Save any bidder changes first. Each email opens with the bidders in BCC; send it from your email, then press Log as sent.</p>`;
-    $('#bidInv').onclick=()=>compose(bidInvite({...it,bd}),ro?null:async x=>{await logBid(it)(x);await s.db.collection(COLL('bid')).doc(it.id).update({f:{invited:F.invited||today()},status:it.status==='Draft'?'Invitations sent':it.status,u:Date.now()});dlg.close()});
-    $('#bidRem').onclick=()=>compose(bidReminder({...it,bd}),ro?null:async x=>{await logBid(it)(x);await s.db.collection(COLL('bid')).doc(it.id).update({f:{lastRem:today(),remCount:(F.remCount||0)+1},u:Date.now()});dlg.close()})}
+    $('#bidInv').onclick=()=>compose(bidInvite({...it,bd}),ro?null:async x=>{await logBid(it)(x);await s.db.collection(COLL('bid')).doc(it.id).update({f:{invited:F.invited||today(),...(x.via?{autoRem:1,replyTo:x.by||''}:{})},status:it.status==='Draft'?'Invitations sent':it.status,u:Date.now()});dlg.close()},{coll:COLL('bid'),id:it.id,kind:'invite'});
+    $('#bidRem').onclick=()=>compose(bidReminder({...it,bd}),ro?null:async x=>{await logBid(it)(x);await s.db.collection(COLL('bid')).doc(it.id).update({f:{lastRem:today(),remCount:(F.remCount||0)+1},u:Date.now()});dlg.close()},{coll:COLL('bid'),id:it.id,kind:'reminder'})}
 }
 const logBid=it=>async x=>{const cur=s.items.find(i=>i.id===it.id)||it;await s.db.collection(COLL('bid')).doc(it.id).update({mail:[...(cur.mail||[]),(({bcc,...y})=>({...y,to:y.to||(bcc?(bcc.split(',').length+' bidders (BCC)'):'')}))(x)].slice(-40)})};
-function compose(e,onSent){
+function compose(e,onSent,ref){
+  const canSend=isWeb()&&!!window.hcMail?.on;
   const d2=document.createElement('dialog');d2.className='cmp';document.body.appendChild(d2);
   const opts=byMod('member').filter(i=>i.f?.email).map(i=>`<option value="${esc(i.f.email)}">${esc((i.f.name||'')+(i.f.company?', '+i.f.company:''))}</option>`).join('');
   d2.innerHTML=`<form><div class="dh"><h2>${esc(e.title)}</h2><button type="button" class="x" data-x aria-label="Close">×</button></div><div class="db">
@@ -845,10 +846,25 @@ function compose(e,onSent){
   <label class="fld wide" for="mSub"><span>Subject</span><input id="mSub"></label>
   <label class="fld wide" for="mBody"><span>Message</span><textarea id="mBody" rows="14"></textarea></label>
   <p class="sub wide" style="grid-column:1/-1;margin:0;font-size:14px">Open in email app starts the message in your email program. Copy puts it on your clipboard to paste anywhere.${onSent?' Then press Log as sent to keep a record on this item.':''}</p></div>
-  <div class="df"><div><button type="button" class="btn" data-cp>Copy</button><a class="btn" data-mt style="text-decoration:none;color:inherit">Open in email app</a></div><div>${onSent&&s.db?'<button type="button" class="btn pri" data-lg>Log as sent</button>':''}</div></div></form>`;
+  <div class="df"><div><button type="button" class="btn" data-cp>Copy</button><a class="btn" data-mt style="text-decoration:none;color:inherit">Open in email app</a></div><div>${onSent&&s.db?`<button type="button" class="btn${canSend?'':' pri'}" data-lg>Log as sent</button>`:''}${canSend?'<button type="button" class="btn pri" data-snd>Send now</button>':''}</div></div></form>`;
+  if(canSend){const p=d2.querySelector('.db>p.sub');if(p)p.textContent='Send now emails it from HubConst. Replies come back to your own email.'+(e.bcc!=null?' Bidders are BCC, so they never see each other.':'')+' You can also open it in your email app or copy it.'}
   const q=k=>d2.querySelector(k);q('#mTo').value=e.to;q('#mCc').value=e.cc;if(q('#mBcc'))q('#mBcc').value=e.bcc||'';const bccV=()=>q('#mBcc')?q('#mBcc').value.trim():'';q('#mSub').value=e.subject;q('#mBody').value=e.body;
   const href=()=>{const to=q('#mTo').value.trim(),cc=q('#mCc').value.trim();return 'mailto:'+encodeURIComponent(to).replace(/%40/g,'@').replace(/%2C/gi,',')+'?'+(cc?'cc='+encodeURIComponent(cc)+'&':'')+(bccV()?'bcc='+encodeURIComponent(bccV())+'&':'')+'subject='+encodeURIComponent(q('#mSub').value)+'&body='+encodeURIComponent(q('#mBody').value)};
   const sync=()=>q('[data-mt]').href=href();sync();d2.addEventListener('input',sync);
+  /* Windows mail apps (Outlook) drop or cut mailto links longer than about 2,000 characters: open a short one and put the full message on the clipboard */
+  q('[data-mt]').addEventListener('click',async ev=>{const full=href();if(full.length<=1900)return;ev.preventDefault();
+    try{await navigator.clipboard.writeText(q('#mBody').value)}catch(err){}
+    const to=q('#mTo').value.trim(),cc=q('#mCc').value.trim();
+    location.href='mailto:'+encodeURIComponent(to).replace(/%40/g,'@').replace(/%2C/gi,',')+'?'+(cc?'cc='+encodeURIComponent(cc)+'&':'')+(bccV()?'bcc='+encodeURIComponent(bccV())+'&':'')+'subject='+encodeURIComponent(q('#mSub').value)+'&body='+encodeURIComponent('(Paste the message here: it is on your clipboard.)');
+    toast('The message is long, so it is on your clipboard. Paste it into the email body.',6000)});
+  const sb2=q('[data-snd]');if(sb2)sb2.onclick=async()=>{const to=q('#mTo').value.trim(),cc=q('#mCc').value.trim(),bcc=bccV(),n=[to,cc,bcc].join(',').split(/[,;\s]+/).filter(x=>x.includes('@')).length;
+    if(!n){q('#mTo').focus();toast('Add who it goes to');return}
+    if(!sb2.dataset.ok){sb2.dataset.ok=1;sb2.textContent=`Send to ${n} ${n===1?'person':'people'}?`;setTimeout(()=>{if(document.body.contains(sb2)){delete sb2.dataset.ok;sb2.textContent='Send now'}},5000);return}
+    sb2.disabled=true;sb2.textContent='Sending…';
+    try{const r=await window.hcMail.send({ref:ref||null,to,cc,bcc,subject:q('#mSub').value,text:q('#mBody').value});
+      if(onSent&&s.db){try{await onSent({to,cc,...(bcc?{bcc}:{}),subject:q('#mSub').value,at:Date.now(),via:'HubConst',by:r.replyTo||''})}catch(err){}}
+      close();toast(`Email sent to ${r.sent||n} ${(r.sent||n)===1?'person':'people'}`)}
+    catch(err){sb2.disabled=false;delete sb2.dataset.ok;sb2.textContent='Send now';toast('Could not send: '+(err?.message||'error'),7000)}};
   const close=()=>{d2.close();d2.remove()};q('[data-x]').onclick=close;d2.addEventListener('close',()=>d2.remove());
   q('[data-cp]').onclick=async()=>{const t=(q('#mTo').value?'To: '+q('#mTo').value+'\n':'')+(q('#mCc').value?'CC: '+q('#mCc').value+'\n':'')+(bccV()?'BCC: '+bccV()+'\n':'')+'Subject: '+q('#mSub').value+'\n\n'+q('#mBody').value;try{await navigator.clipboard.writeText(t);toast('Email copied')}catch(err){q('#mBody').select();toast('Select and copy the message')}};
   if(q('[data-lg]'))q('[data-lg]').onclick=async()=>{const to=q('#mTo').value.trim();if(!to&&!bccV()){q('#mTo').focus();toast('Add who it went to');return}try{await onSent({to,cc:q('#mCc').value.trim(),...(bccV()?{bcc:bccV()}:{}),subject:q('#mSub').value,at:Date.now()});close();toast('Email logged')}catch(err){toast('Could not log: '+(err?.message||err?.code||'error'))}};
@@ -1136,7 +1152,7 @@ function editItem(m,it,preset){
   drawFiles();
   if(m.rows)rowsWire(m,it,rows);
   {const b=$('#tm2cor');if(b)b.onclick=()=>{const t=tmTotal(it.ln||[],it.f||{});dlg.close();editItem(MOD.cor,null,{title:'T&M: '+(it.f?.desc||''),amount:Math.round(t*100)/100,reason:'Owner request',notes:'From '+num(m,it)+(it.f?.date?' ('+fmtD(it.f.date)+')':'')+(it.f?.signer?', signed by '+it.f.signer:'')})}}
-  {const b=$('#reqBtn');if(b)b.onclick=()=>compose(reqMail(m,it),!canWrite(m.id)?null:async x=>{await s.db.collection(COLL(m.id)).doc(it.id).update({mail:[...(it.mail||[]),x].slice(-30)})})}
+  {const b=$('#reqBtn');if(b)b.onclick=()=>compose(reqMail(m,it),!canWrite(m.id)?null:async x=>{await s.db.collection(COLL(m.id)).doc(it.id).update({mail:[...(it.mail||[]),x].slice(-30)})},{coll:COLL(m.id),id:it.id})}
   if($('#miBox')){const ro=!canWrite('meet');
     const drawMi=()=>{$('#miBox').innerHTML=(mi.length?`<div class="mir mih"><span>#</span><span>Topic</span><span>Discussion / decision</span><span>Action by</span><span>Due</span><span>Status</span><span></span></div>`:'<p class="sub" style="margin:0">No items yet. Add discussion items, or carry forward the open items from the last meeting of this type.</p>')+mi.map((x,i)=>`<div class="mir" data-r="${i}"><span class="n">${i+1}</span><input data-k="topic" aria-label="Topic" value="${esc(x.topic)}"${ro?' readonly':''}><textarea data-k="disc" aria-label="Discussion" rows="1"${ro?' readonly':''}>${esc(x.disc)}</textarea><input data-k="by" aria-label="Action by" value="${esc(x.by)}"${ro?' readonly':''}><input data-k="due" type="date" aria-label="Due" value="${esc(x.due)}"${ro?' readonly':''}><select data-k="st" aria-label="Status"${ro?' disabled':''}>${['Open','Closed','Info only','Carried forward'].map(o=>`<option${o===(x.st||'Open')?' selected':''}>${o}</option>`).join('')}</select>${ro?'<span></span>':`<button type="button" class="x" data-del="${i}" aria-label="Remove item ${i+1}">×</button>`}${x.from?`<small>Carried from ${esc(x.from)}</small>`:''}</div>`).join('');
       $('#miBox').querySelectorAll('[data-k]').forEach(el=>{const i=+el.closest('[data-r]').dataset.r;el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{mi[i][el.dataset.k]=el.value})});
@@ -1151,7 +1167,7 @@ function editItem(m,it,preset){
       mi.unshift(...open.map(x=>({_src:{id:prev.id,i:x._i},topic:x.topic,disc:x.disc,by:x.by,due:x.due,st:'Open',from:num(MOD.meet,prev)+(x.from?' (orig. '+x.from+')':'')})));drawMi();toast(open.length+' open item'+(open.length>1?'s':'')+' carried forward')};
   }
   if(m.id==='bid')bidWire(m,it,bd,ad,!canWrite('bid'),dlg);
-  if($('#mailBtn'))$('#mailBtn').onclick=()=>compose(itemMail(m,it),!canWrite(m.id)?null:async x=>{await s.db.collection(COLL(m.id)).doc(it.id).update({mail:[...(it.mail||[]),x].slice(-30)})});
+  if($('#mailBtn'))$('#mailBtn').onclick=()=>compose(itemMail(m,it),!canWrite(m.id)?null:async x=>{await s.db.collection(COLL(m.id)).doc(it.id).update({mail:[...(it.mail||[]),x].slice(-30)})},{coll:COLL(m.id),id:it.id});
   if($('#remBox')){const mail=remMail(it),nx=remNext(it),box=$('#remBox');
     box.innerHTML=!mail.to?'<p class="sub" style="margin:0">Add the “Directed to email” above and save, and this RFI will come up for a reminder every few days until it is answered.</p>'
     :`<p style="margin:0 0 8px">${remDue(it)?'<b class="late">Reminder due now.</b>':nx?'Next reminder: <b>'+fmtD(nx)+'</b>.':'Reminders are off for this RFI.'} ${(it.f.remCount||0)} sent so far${it.f.lastRem?', last on '+fmtD(it.f.lastRem):''}.</p>

@@ -6,6 +6,19 @@
   const hasCfg = /^https:\/\//.test(CFG.url || '') && CFG.anonKey;
   const sb = hasCfg ? supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
   window.hcSupabase = sb;
+  // Email sent by HubConst itself (Vercel function api/send-mail; turned on when RESEND_API_KEY is set in Vercel)
+  window.hcMail = {
+    on: false,
+    async send(m) {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session || !ctx) throw new Error('Sign in again to send email');
+      const r = await fetch('/api/send-mail', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ org: ctx.org, ...m }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || ('Email service error ' + r.status));
+      return j;
+    }
+  };
+  if (sb) fetch('/api/send-mail').then(r => r.ok ? r.json() : {}).then(j => { window.hcMail.on = !!j.enabled; }).catch(() => { });
 
   let ctx = null; // {org, orgName, role, uid, email, name}
   let resolveReady;
