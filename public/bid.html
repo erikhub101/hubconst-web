@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Invitation to bid · HubConst</title>
+<link rel="icon" href="/hubconst-icon.png">
+<script src="/config.js"></script>
+<script src="/lib/supabase.min.js"></script>
+<style>
+:root{--ink:#1d2226;--mute:#5d666b;--line:#dde2e4;--bg:#f3f5f5;--paper:#fff;--gray:#45494e;--green:#009e60;--aqua:#1fd1b5;--soft:#eef6f4}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--gray);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}header img{width:40px;height:40px;border-radius:8px;background:#fff}
+header b{font-size:20px}header b span{color:var(--aqua)}header small{display:block;font-size:11px;color:#cfd3d6}
+main{max-width:860px;margin:0 auto;padding:18px 14px 60px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+h1{font-size:24px;margin:0 0 4px;line-height:1.2}h2{font-size:18px;margin:0 0 10px}.sub{color:var(--mute);margin:0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:12px 0 0}dt{color:var(--mute)}dd{margin:0;font-weight:600}
+.due{display:inline-block;background:var(--soft);border-left:4px solid var(--green);padding:8px 12px;border-radius:6px;margin-top:12px;font-weight:700}
+.file{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.file:last-child{border-bottom:0}
+.file .k{font-size:12px;font-weight:700;color:#00704a;background:#e1f5ec;border-radius:5px;padding:2px 7px;white-space:nowrap}.file .n{flex:1;min-width:0;overflow-wrap:anywhere}.file .n small{display:block;color:var(--mute);font-size:12px}
+button,.btn{min-height:42px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+button.pri{background:var(--green);border-color:var(--green);color:#fff}button:disabled{opacity:.6;cursor:default}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}.choice label{border:2px solid var(--line);border-radius:10px;padding:14px;display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700}
+.choice input{width:20px;height:20px;accent-color:var(--green)}.choice label:has(input:checked){border-color:var(--green);background:var(--soft)}
+.fld{display:block;margin-bottom:10px}.fld span{display:block;font-size:14px;color:var(--mute);margin-bottom:3px}.fld input,.fld textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.msg{padding:10px 12px;border-radius:8px;margin-top:10px}.msg.ok{background:#e1f5ec;color:#00563a}.msg.bad{background:#fdecec;color:#8a1c1c}
+.ad{padding:6px 0;border-bottom:1px solid var(--line)}.ad:last-child{border:0}
+pre{white-space:pre-wrap;font:inherit;margin:0}
+footer{color:var(--mute);font-size:13px;text-align:center;margin-top:20px}
+@media(max-width:600px){.choice,.row{grid-template-columns:1fr}dl{grid-template-columns:1fr}dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<header><img src="/hubconst-icon.png" alt=""><div><b>Hub<span>Const</span></b><small>Build Better. Manage Smarter.</small></div></header>
+<main id="app"><div class="card"><p class="sub">Loading the bid package…</p></div></main>
+<script>
+(() => {
+  'use strict';
+  const CFG = window.HC_CONFIG || {}, app = document.getElementById('app');
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmtD = d => { if (!d) return ''; const [y, m, dd] = String(d).split('-').map(Number); if (!y) return String(d); return new Date(y, m - 1, dd).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }); };
+  const size = n => !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+  const t = new URLSearchParams(location.search).get('t') || '';
+  const fail = m => { app.innerHTML = `<div class="card"><h1>Bid package not available</h1><p class="sub">${esc(m)}</p></div>`; };
+  if (!CFG.url || !CFG.anonKey || !window.supabase) return fail('This page could not connect. Please try again later.');
+  if (!t) return fail('This link is incomplete. Please use the full link from your invitation email.');
+  // An anonymous client: a bidder never needs, or uses, a HubConst account here.
+  const sb = supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'hc-bid-anon' } });
+  let P = null;
+  (async () => {
+    const { data, error } = await sb.rpc('bid_public', { t });
+    if (error) return fail('This page could not load the bid package. Please try again later.');
+    if (!data) return fail('This bid link is no longer active. Please contact the general contractor for a current link.');
+    P = data; draw();
+  })();
+  function draw() {
+    const F = P.f || {}, pj = P.project || {}, co = P.company || {}, closed = ['Closed', 'Awarded', 'Cancelled'].includes(P.status);
+    document.title = `Invitation to bid: ${F.title || pj.name || ''} · HubConst`;
+    const kinds = ['Plans', 'Specifications', 'Addendum', 'Bid form', 'Other', ''];
+    const att = [...(P.att || [])].sort((a, b) => kinds.indexOf(a.kind || '') - kinds.indexOf(b.kind || ''));
+    app.innerHTML = `
+    <div class="card"><p class="sub">${esc(co.name ? co.name + ' invites you to bid' : 'Invitation to bid')}</p><h1>${esc(F.title || 'Bid package')}</h1>
+      <p class="sub">${esc([pj.name, pj.num && 'Job ' + pj.num, pj.addr].filter(Boolean).join(' · '))}</p>
+      ${F.due ? `<div class="due">Bids due ${fmtD(F.due)}${F.dueTime ? ' at ' + esc(F.dueTime) : ''}</div>` : ''}
+      ${closed ? `<p class="msg bad">Bidding on this package is ${esc(String(P.status).toLowerCase())}.</p>` : ''}
+      <dl>${[['Trade', F.trade], ['Submit bids to', F.submitTo], ['Pre-bid meeting', F.prebid ? fmtD(F.prebid) + (F.prebidTime ? ' at ' + F.prebidTime : '') + (F.prebidLoc ? ', ' + F.prebidLoc : '') : ''], ['Questions due by', fmtD(F.rfiBy)], ['Contact', [co.email, co.phone].filter(Boolean).join(' · ')]].filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>
+    <div class="card"><h2>Bid documents (${att.length})</h2>${att.length ? att.map((a, i) => `<div class="file"><span class="k">${esc(a.kind || 'File')}</span><span class="n">${esc(a.name || 'File')}<small>${size(a.size)}</small></span><button type="button" data-v="${i}">View</button><button type="button" data-d="${i}">Download</button></div>`).join('') : '<p class="sub">No documents have been posted yet. Check back soon.</p>'}</div>
+    ${(P.ad || []).length ? `<div class="card"><h2>Addenda</h2>${P.ad.map(x => `<div class="ad"><b>Addendum ${esc(x.no || '')}</b>${x.date ? ' · ' + fmtD(x.date) : ''}${x.desc ? `<div>${esc(x.desc)}</div>` : ''}</div>`).join('')}<p class="sub" style="margin-top:8px;font-size:14px">Acknowledge every addendum on your bid form.</p></div>` : ''}
+    ${F.scope ? `<div class="card"><h2>Scope of work</h2><pre>${esc(F.scope)}</pre></div>` : ''}
+    <div class="card" id="resp"><h2>Are you interested in bidding?</h2><p class="sub">Your answer goes only to ${esc(co.name || 'the general contractor')}. Other bidders never see it.</p>
+      <form id="rf" novalidate>
+        <div class="choice"><label><input type="radio" name="in" value="interested"> Interested</label><label><input type="radio" name="in" value="not interested"> Not interested</label></div>
+        <div class="row"><label class="fld"><span>Company</span><input name="co" autocomplete="organization" maxlength="200"></label><label class="fld"><span>Your name</span><input name="contact" autocomplete="name" maxlength="200"></label></div>
+        <label class="fld"><span>Email (the address your invitation came to)</span><input name="email" type="email" autocomplete="email" required maxlength="200"></label>
+        <label class="fld"><span>Note (optional)</span><textarea name="note" rows="3" maxlength="2000"></textarea></label>
+        <button type="submit" class="pri" id="sbm">Send answer</button><div id="rmsg"></div>
+      </form></div>
+    <footer>Sent with HubConst${co.name ? ' for ' + esc(co.name) : ''}.</footer>`;
+    app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => file(att[+b.dataset.v], b, false));
+    app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => file(att[+b.dataset.d], b, true));
+    document.getElementById('rf').onsubmit = send;
+  }
+  async function file(a, b, save) {
+    const w = save ? null : window.open('', '_blank');
+    if (w) w.document.write('<p style="font:16px system-ui;padding:20px">Opening ' + esc(a.name) + '…</p>');
+    const old = b.textContent; b.disabled = true; b.textContent = 'Loading…';
+    try {
+      const { data, error } = await sb.storage.from('assets').download(P.org + '/' + a.id);
+      if (error || !data) throw error || new Error('missing');
+      const type = a.type || (/\.pdf$/i.test(a.name || '') ? 'application/pdf' : data.type) || 'application/octet-stream';
+      const url = URL.createObjectURL(new Blob([data], { type }));
+      if (w) w.location.href = url;
+      else { const l = document.createElement('a'); l.href = url; l.download = a.name || 'file'; document.body.appendChild(l); l.click(); l.remove(); }
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } catch (e) { if (w) w.close(); alertBox('That file could not be opened. The link may have been turned off; please contact the general contractor.'); }
+    b.disabled = false; b.textContent = old;
+  }
+  function alertBox(m) { const r = document.getElementById('rmsg'); if (r) { r.className = 'msg bad'; r.textContent = m; document.getElementById('resp').scrollIntoView({ behavior: 'smooth' }); } }
+  async function send(e) {
+    e.preventDefault();
+    const f = e.target, fd = new FormData(f), r = document.getElementById('rmsg'), btn = document.getElementById('sbm');
+    const interest = fd.get('in'), email = String(fd.get('email') || '').trim();
+    r.className = 'msg bad';
+    if (!interest) { r.textContent = 'Choose Interested or Not interested.'; return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { r.textContent = 'Enter the email address your invitation came to.'; f.email.focus(); return; }
+    btn.disabled = true; r.className = ''; r.textContent = '';
+    const { data, error } = await sb.rpc('bid_respond', { t, co: String(fd.get('co') || ''), contact: String(fd.get('contact') || ''), email, interest, note: String(fd.get('note') || '') });
+    btn.disabled = false;
+    if (error) { r.className = 'msg bad'; r.textContent = error.message || 'Your answer could not be sent. Please try again.'; return; }
+    r.className = 'msg ok';
+    r.textContent = interest === 'interested' ? 'Thank you. You are marked as interested in bidding. You can change your answer here at any time.' : 'Thank you for letting us know. You are marked as not interested. You can change your answer here at any time.';
+  }
+})();
+</script>
+</body>
+</html>
