@@ -527,7 +527,23 @@ async function logPdf(m,L){toast('Making PDF…');try{
       rows:L.map(it=>[...(m.pre?[num(m,it)]:[]),...cols.map(c=>{const v=it.f?.[c.k];return c.t===M?money(v):pT(v??'')}),...(m.st?[it.status+(isLate(m,it)?' (overdue)':'')]:[])])}}]})}catch(e){toast('PDF failed: '+(e?.message||'error'))}}
 /* ---------- drawing markup viewer ---------- */
 const MKC=[['#e5262a','Red'],['#1f6feb','Blue'],['#009e60','Green'],['#f08c00','Orange'],['#111111','Black']];
-const MKT=[['pan','Move'],['cloud','Cloud'],['bubble','Bubble'],['text','Note'],['arrow','Arrow'],['pen','Pen'],['box','Box']];
+const MKT=[['pan','Move'],['cloud','Cloud'],['bubble','Bubble'],['text','Note'],['arrow','Arrow'],['pen','Pen'],['box','Box'],['dim','Measure'],['area','Area']];
+/* ---------- drawing scale ---------- */
+const ftIn=ft=>{if(!isFinite(ft))return'';const neg=ft<0;ft=Math.abs(ft);let tot=Math.round(ft*12*2)/2,f=Math.floor(tot/12),i=tot-f*12;const ih=i%1?`${Math.floor(i)?Math.floor(i)+' ':''}1/2`:String(i);return(neg?'-':'')+`${f}'-${ih}"`};
+const sqft=a=>isFinite(a)?Math.round(a).toLocaleString()+' sq ft':'';
+function parseLen(t){t=String(t||'').trim().replace(/[’′‘]/g,"'").replace(/[”″“]/g,'"').toLowerCase();if(!t)return NaN;
+  let m=t.match(/^(-?\d+(?:\.\d+)?)\s*m$/);if(m)return +m[1]*3.28084;
+  m=t.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft|feet)?\s*-?\s*(?:(\d+(?:\.\d+)?)?(?:\s+(\d+)\/(\d+))?\s*(?:"|in|inches)?)?$/);
+  if(!m)return NaN;const ft=+m[1],inch=(m[2]?+m[2]:0)+(m[3]?+m[3]/+m[4]:0);if(/^\d+(?:\.\d+)?\s*(?:"|in|inches)$/.test(t))return ft/12;return ft+inch/12}
+const SCALE_RX=[/(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*"\s*=\s*1\s*'\s*-?\s*0?\s*"?/g,/\b1\s*"\s*=\s*(\d+(?:\.\d+)?)\s*'/g];
+function scalesIn(txt){txt=txt.replace(/[’′‘]/g,"'").replace(/[”″“]/g,'"');const out={};
+  for(const m of txt.matchAll(SCALE_RX[0])){const v=m[1].trim();const inch=v.includes(' ')?(+v.split(/\s+/)[0]+eval0(v.split(/\s+/)[1])):eval0(v);if(inch>0&&inch<=12){const lab=`${v}" = 1'-0"`;(out[lab]||=(o=>o)({lab,fpi:1/inch,n:0})).n++}}
+  for(const m of txt.matchAll(SCALE_RX[1])){const f=+m[1];if(f>0&&f<=2000){const lab=`1" = ${m[1]}'`;(out[lab]||=(o=>o)({lab,fpi:f,n:0})).n++}}
+  return Object.values(out).sort((a,b)=>b.n-a.n)}
+function eval0(v){const m=String(v).match(/^(\d+)\/(\d+)$/);return m?+m[1]/+m[2]:+v}
+async function detectScale(a){if(!isPdfA(a))return null;try{const doc=await loadDoc(a),page=await doc.getPage(Math.max(1,Number(a.page)||1)),v=page.getViewport({scale:1}),tc=await page.getTextContent();
+  const txt=tc.items.map(i=>i.str||'').join(' '),L=scalesIn(txt);return{wIn:v.width/72,list:L,nts:/\b(n\.?t\.?s\.?|not\s+to\s+scale)\b/i.test(txt)}}catch(e){return null}}
+
 const pdfDocs={};
 async function sheetCanvas(a){
   const c=document.createElement('canvas'),g=()=>c.getContext('2d');
@@ -585,11 +601,15 @@ function cloudPath(x1,y1,x2,y2,r){const X=Math.min(x1,x2),Y=Math.min(y1,y2),W=Ma
   const pts=[];const edge=(ax,ay,bx,by)=>{const L=Math.hypot(bx-ax,by-ay),n=Math.max(1,Math.round(L/(2*r)));for(let i=1;i<=n;i++)pts.push([ax+(bx-ax)*i/n,ay+(by-ay)*i/n])};
   edge(X,Y,X+W,Y);edge(X+W,Y,X+W,Y+H);edge(X+W,Y+H,X,Y+H);edge(X,Y+H,X,Y);
   let d=`M${X} ${Y}`,px=X,py=Y;for(const [x,y] of pts){const rr=Math.hypot(x-px,y-py)/2;d+=` A${rr.toFixed(1)} ${rr.toFixed(1)} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`;px=x;py=y}return d+'Z'}
-function mkSvg(list,W,H,sel){const sw=Math.max(2,W/700),fs=Math.max(14,W/90);
+function mkSvg(list,W,H,sel,u){const sw=Math.max(2,W/700),fs=Math.max(14,W/90),lbl=(x,y,t,c)=>{const fs=Math.max(14,W/55),w=t.length*fs*.62+fs*.8;return`<rect x="${x-w/2}" y="${y-fs*.8}" width="${w}" height="${fs*1.6}" rx="${fs*.3}" fill="#fff" stroke="${c}" stroke-width="${sw*.8}"/><text x="${x}" y="${y}" fill="${c}" font-size="${fs*.95}" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">${esc(t)}</text>`};
   return list.map((m,i)=>{const P=(m.pts||[]).map(([x,y])=>[x*W,y*H]),c=/^#[0-9a-f]{6}$/i.test(m.c||'')?m.c:'#e5262a',n=i+1,hi=sel===m.id?` filter="url(#mkGlow)"`:'',tag=(x,y)=>`<g><circle cx="${x}" cy="${y}" r="${fs*.75}" fill="${c}"/><text x="${x}" y="${y}" fill="#fff" font-size="${fs*.8}" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">${n}</text></g>`;let g='';
     if(m.t==='cloud'&&P.length>1){g=`<path d="${cloudPath(P[0][0],P[0][1],P[1][0],P[1][1],Math.max(sw*6,Math.min(Math.abs(P[1][0]-P[0][0]),Math.abs(P[1][1]-P[0][1]))/6))}" fill="none" stroke="${c}" stroke-width="${sw*1.4}"/>`+tag(Math.max(P[0][0],P[1][0]),Math.min(P[0][1],P[1][1]))}
     else if(m.t==='box'&&P.length>1){g=`<rect x="${Math.min(P[0][0],P[1][0])}" y="${Math.min(P[0][1],P[1][1])}" width="${Math.abs(P[1][0]-P[0][0])}" height="${Math.abs(P[1][1]-P[0][1])}" fill="${c}22" stroke="${c}" stroke-width="${sw}"/>`+tag(Math.max(P[0][0],P[1][0]),Math.min(P[0][1],P[1][1]))}
     else if(m.t==='arrow'&&P.length>1){const [a,b]=P,an=Math.atan2(b[1]-a[1],b[0]-a[0]),h=sw*7;g=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${sw*1.3}" stroke-linecap="round"/><path d="M${b[0]} ${b[1]} L${b[0]-h*Math.cos(an-.45)} ${b[1]-h*Math.sin(an-.45)} L${b[0]-h*Math.cos(an+.45)} ${b[1]-h*Math.sin(an+.45)}Z" fill="${c}"/>`}
+    else if((m.t==='dim'||m.t==='cal')&&P.length>1){const [a,b]=P,an=Math.atan2(b[1]-a[1],b[0]-a[0]),tk=sw*5,nx=-Math.sin(an)*tk,ny=Math.cos(an)*tk,L=Math.hypot((m.pts[1][0]-m.pts[0][0]),(m.pts[1][1]-m.pts[0][1])*H/W),t=m.t==='cal'?(m.txt||'Set scale'):u?ftIn(L*u):'Set the scale';
+      g=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${sw*1.2}"${m.t==='cal'?` stroke-dasharray="${sw*4} ${sw*3}"`:''}/><line x1="${a[0]-nx}" y1="${a[1]-ny}" x2="${a[0]+nx}" y2="${a[1]+ny}" stroke="${c}" stroke-width="${sw*1.2}"/><line x1="${b[0]-nx}" y1="${b[1]-ny}" x2="${b[0]+nx}" y2="${b[1]+ny}" stroke="${c}" stroke-width="${sw*1.2}"/>`+lbl((a[0]+b[0])/2,(a[1]+b[1])/2,t,c)}
+    else if(m.t==='area'&&P.length>1){const ar=Math.abs(m.pts.reduce((s0,p,i,A)=>{const q=A[(i+1)%A.length];return s0+p[0]*q[1]*H/W-q[0]*p[1]*H/W},0))/2,cx=P.reduce((s0,p)=>s0+p[0],0)/P.length,cy=P.reduce((s0,p)=>s0+p[1],0)/P.length;
+      g=`<polygon points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="${c}26" stroke="${c}" stroke-width="${sw*1.2}" stroke-linejoin="round"${m.open?` stroke-dasharray="${sw*4} ${sw*3}"`:''}/>`+P.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${sw*1.6}" fill="${c}"/>`).join('')+(m.open?'':lbl(cx,cy,u?sqft(ar*u*u):'Set the scale',c))}
     else if(m.t==='pen'&&P.length>1){g=`<polyline points="${P.map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${sw*1.2}" stroke-linecap="round" stroke-linejoin="round"/>`}
     else if(m.t==='bubble'&&P.length){const t=P[0],b=P[1]||[t[0]+fs*3,t[1]-fs*3],r=fs*1.4;g=`<line x1="${t[0]}" y1="${t[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${c}" stroke-width="${sw}"/><circle cx="${t[0]}" cy="${t[1]}" r="${sw*2}" fill="${c}"/><circle cx="${b[0]}" cy="${b[1]}" r="${r}" fill="#fff" stroke="${c}" stroke-width="${sw*1.3}"/><text x="${b[0]}" y="${b[1]}" fill="${c}" font-size="${fs*1.1}" font-family="Arial,Helvetica,sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central">${n}</text>`}
     else if(m.t==='text'&&P.length){const lines=String(m.txt||'Note').split('\n').slice(0,8).map(l=>l.slice(0,60)),w=Math.max(...lines.map(l=>l.length))*fs*.58+fs,h=lines.length*fs*1.25+fs*.6;g=`<rect x="${P[0][0]}" y="${P[0][1]}" width="${w}" height="${h}" fill="#fffbe6" stroke="${c}" stroke-width="${sw}" rx="${sw*2}"/>`+lines.map((l,k)=>`<text x="${P[0][0]+fs*.5}" y="${P[0][1]+fs*(1.05+k*1.25)}" fill="${c}" font-family="Arial,Helvetica,sans-serif" font-size="${fs}" font-weight="600">${esc(l)}</text>`).join('')}
@@ -623,21 +643,24 @@ function sheetGrid(L){const grp={};for(const it of dwgSort(L))(grp[it.f?.disc||'
 function openMarkup(it){
   const a=(it.att||[]).find(x=>isImg(x)||/pdf/i.test(x.type||'')||/\.pdf$/i.test(x.name||''));if(!a){toast('Attach a PDF or image of the sheet first');return}
   const can=canWrite('dwg')&&!!s.db,box=document.createElement('div');box.className='mview'+(innerWidth<700?' noside':'');box.setAttribute('role','dialog');box.setAttribute('aria-label','Mark up drawing');document.body.appendChild(box);
-  let tool=can?'cloud':'pan',col=MKC[0][0],W=1,H=1,k=1,tx=0,ty=0,sel=null,draft=null,undo=[],canvas=null,shown=null,cmp=null;
+  let tool=can?'cloud':'pan',col=MKC[0][0],W=1,H=1,k=1,tx=0,ty=0,sel=null,draft=null,undo=[],canvas=null,shown=null,cmp=null,det=null,poly=null;
+  const scl=()=>(s.items.find(i=>i.id===it.id)||it).sc||null,U=()=>scl()?.u||0;
   const cur=()=>((s.items.find(i=>i.id===it.id)||it).mk||[]);
   const ord=(s.dwgOrder||dwgSort(byMod('dwg').filter(i=>i.status!=='Superseded'&&i.status!=='Void')).map(i=>i.id)).map(id=>s.items.find(i=>i.id===id)).filter(x=>x&&sheetAtt(x));if(!ord.some(x=>x.id===it.id))ord.unshift(it);const pos=ord.findIndex(x=>x.id===it.id);
   box.innerHTML=`<div class="mvbar"><div class="mvt mvnav"><button type="button" id="mvPrev" aria-label="Previous sheet"${pos>0?'':' disabled'}>◀</button><select id="mvSheet" aria-label="Go to sheet">${ord.map(o=>`<option value="${esc(o.id)}"${o.id===it.id?' selected':''}>${esc((o.f?.sheet||'—')+'  '+(o.f?.title||''))}</option>`).join('')}</select><button type="button" id="mvNext" aria-label="Next sheet"${pos<ord.length-1?'':' disabled'}>▶</button><span class="mvcount">${pos+1} of ${ord.length}</span></div>
    <div class="mvtools" role="toolbar" aria-label="Markup tools">${MKT.filter(t=>can||t[0]==='pan').map(t=>`<button type="button" data-t="${t[0]}">${t[1]}</button>`).join('')}
    ${can?`<span class="mvcol">${MKC.map(c=>`<button type="button" data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0]}"></button>`).join('')}</span><button type="button" id="mvUndo">Undo</button>`:''}
-   ${cmpList(it).length?'<button type="button" id="mvCmp">Compare</button>':''}<button type="button" id="mvFit">Fit</button><button type="button" id="mvSet" title="Page through the whole uploaded file">Whole set</button>${s.dl?'<button type="button" id="mvPdf">PDF</button>':''}<button type="button" id="mvList">Notes</button><button type="button" class="pri" id="mvX">Close</button></div></div><div class="mvcmp hide" id="mvCmpBar"></div>
+   <button type="button" id="mvScale" title="Drawing scale">Scale</button>${cmpList(it).length?'<button type="button" id="mvCmp">Compare</button>':''}<button type="button" id="mvFit">Fit</button><button type="button" id="mvSet" title="Page through the whole uploaded file">Whole set</button>${s.dl?'<button type="button" id="mvPdf">PDF</button>':''}<button type="button" id="mvList">Notes</button><button type="button" class="pri" id="mvX">Close</button></div></div><div class="mvcmp hide" id="mvCmpBar"></div>
    <div class="mvbody"><div class="mvport" id="mvPort"><div class="mvstage" id="mvStage"><div class="mvload">Loading sheet…</div></div><div class="mvpop hide" id="mvPop"></div></div><aside class="mvside" id="mvSide"></aside></div>`;
   const port=box.querySelector('#mvPort'),stage=box.querySelector('#mvStage'),pop=box.querySelector('#mvPop'),side=box.querySelector('#mvSide');
   const setT=()=>{box.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===tool)));box.querySelectorAll('[data-c]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===col)));port.dataset.tool=tool};
   const apply=()=>{stage.style.transform=`translate(${tx}px,${ty}px) scale(${k})`;stage.classList.toggle('lo',k<.45)};
   const fit=()=>{const r=port.getBoundingClientRect();k=Math.min(r.width/W,r.height/H)*.98;tx=(r.width-W*k)/2;ty=(r.height-H*k)/2;apply()};
   const svgEl=()=>stage.querySelector('svg');
-  const draw=()=>{const L=cur(),sv=svgEl();if(sv)sv.querySelector('#mkG').innerHTML=mkSvg(draft?[...L,draft]:L,W,H,sel);
-    side.innerHTML=`<h3>Markups <span>${L.length}</span></h3>${L.length?'':`<p class="sub">${can?'Pick Cloud, Bubble or Note, then draw on the sheet.':'No markups on this sheet yet.'}</p>`}${L.map((m,i)=>`<button type="button" class="mvi${sel===m.id?' on':''}" data-sel="${esc(m.id)}"><i style="background:${esc(/^#[0-9a-f]{6}$/i.test(m.c||'')?m.c:'#e5262a')}">${i+1}</i><span><b>${esc((MKT.find(t=>t[0]===m.t)||['',''])[1])}</b>${m.txt?' '+esc(m.txt):''}<small data-by="${esc(m.by||'')}">${m.at?new Date(m.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''}</small></span></button>`).join('')}`;
+  const mval=m=>{const u=U();if(m.t==='dim'&&m.pts?.length>1)return u?ftIn(Math.hypot(m.pts[1][0]-m.pts[0][0],(m.pts[1][1]-m.pts[0][1])*H/W)*u):'';if(m.t==='area'&&m.pts?.length>2)return u?sqft(Math.abs(m.pts.reduce((s0,p,i,A)=>{const q=A[(i+1)%A.length];return s0+p[0]*q[1]*H/W-q[0]*p[1]*H/W},0))/2*u*u):'';return''};s.mval=mval;
+  const scaleBtn=()=>{const b=box.querySelector('#mvScale');if(!b)return;const S=scl();b.textContent=S?'Scale: '+S.lab:det&&det.list.length?'Scale: '+det.list[0].lab+' ?':'Set scale';b.setAttribute('aria-pressed',String(tool==='cal'))};
+  const draw=()=>{const L=cur(),sv=svgEl();if(sv)sv.querySelector('#mkG').innerHTML=mkSvg([...L,...(draft?[draft]:[]),...(poly?[poly]:[])],W,H,sel,U());scaleBtn();
+    side.innerHTML=`<h3>Markups <span>${L.length}</span></h3>${L.length?'':`<p class="sub">${can?'Pick Cloud, Bubble or Note, then draw on the sheet.':'No markups on this sheet yet.'}</p>`}${L.map((m,i)=>`<button type="button" class="mvi${sel===m.id?' on':''}" data-sel="${esc(m.id)}"><i style="background:${esc(/^#[0-9a-f]{6}$/i.test(m.c||'')?m.c:'#e5262a')}">${i+1}</i><span><b>${esc((MKT.find(t=>t[0]===m.t)||['',''])[1])}</b>${mval(m)?' '+esc(mval(m)):''}${m.txt?' '+esc(m.txt):''}<small data-by="${esc(m.by||'')}">${m.at?new Date(m.at).toLocaleDateString(undefined,{month:'short',day:'numeric'}):''}</small></span></button>`).join('')}`;
     side.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=b.dataset.sel;draw();showPop(cur().find(m=>m.id===sel))});names()};
   const names=async()=>{if(!s.user?.profiles)return;const els=[...side.querySelectorAll('small[data-by]')].filter(e=>e.dataset.by);if(!els.length)return;try{const ps=await s.user.profiles([...new Set(els.map(e=>e.dataset.by))]);for(const e of els){const nm=ps?.[e.dataset.by]?.name;if(nm)e.textContent=nm+' · '+e.textContent}}catch(e){}};
   const save=async L=>{try{await s.db.collection('items').doc(it.id).update({mk:L,u:Date.now()});const loc=s.items.find(i=>i.id===it.id);if(loc)loc.mk=L}catch(e){toast('Could not save markup: '+(e?.message||e?.code||'error'))}draw()};
@@ -659,30 +682,39 @@ function openMarkup(it){
     if(ptrs.size===2){draft=null;const [p1,p2]=[...ptrs.values()];pinch={d:Math.hypot(p1[0]-p2[0],p1[1]-p2[1]),k,tx,ty,cx:(p1[0]+p2[0])/2,cy:(p1[1]+p2[1])/2};draw();return}
     const g=e.target.closest('[data-mk]');if(g&&(tool==='pan'||!can)){sel=g.dataset.mk;draw();showPop(cur().find(m=>m.id===sel));return}
     hidePop();const p=toPage(e).map(rnd);start={x:e.clientX,y:e.clientY,tx,ty,p};
+    if(can&&tool==='area'){start.area=1;return}
     if(can&&tool!=='pan'){draft={id:newId(),t:tool,c:col,pts:tool==='text'?[p]:[p,p],at:Date.now(),by:s.uid||''};draw()}};
   port.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
     if(pinch&&ptrs.size===2){const [p1,p2]=[...ptrs.values()],d=Math.hypot(p1[0]-p2[0],p1[1]-p2[1]),r=port.getBoundingClientRect(),nk=Math.min(8,Math.max(.05,pinch.k*d/pinch.d)),cx=pinch.cx-r.left,cy=pinch.cy-r.top;tx=cx-(cx-pinch.tx)*nk/pinch.k;ty=cy-(cy-pinch.ty)*nk/pinch.k;k=nk;apply();return}
-    if(!start)return;if(!draft){tx=start.tx+e.clientX-start.x;ty=start.ty+e.clientY-start.y;apply();return}
+    if(!start)return;if(start.area){if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>6){start.area=0;start.panning=1}else return}
+    if(!draft){tx=start.tx+e.clientX-start.x;ty=start.ty+e.clientY-start.y;apply();return}
     const p=toPage(e).map(rnd);if(draft.t==='pen'){const l=draft.pts[draft.pts.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>.002)draft.pts.push(p)}else if(draft.t!=='text')draft.pts[1]=p;draw()};
   port.onpointerup=port.onpointercancel=async e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;start=null;return}
+    if(start&&start.area){const p=start.p,r0=poly?.pts?.[0];start=null;
+      if(poly&&r0&&poly.pts.length>=3&&Math.hypot((p[0]-r0[0])*W*k,(p[1]-r0[1])*H*k)<14){const d0={...poly};delete d0.open;poly=null;sel=d0.id;await add(d0);showPop(d0,true);return}
+      if(!poly)poly={id:newId(),t:'area',c:col,pts:[p],open:1,at:Date.now(),by:s.uid||''};else poly.pts.push(p);draw();areaHint();return}
     const d=draft;draft=null;start=null;if(!d){return}
     const moved=d.pts.length>1&&Math.hypot((d.pts[1][0]-d.pts[0][0])*W,(d.pts[1][1]-d.pts[0][1])*H)>8;
     if(d.t==='bubble'&&!moved)d.pts[1]=[rnd(d.pts[0][0]+.04),rnd(d.pts[0][1]-.05)];
-    if(['cloud','box','arrow'].includes(d.t)&&!moved){draw();return}
+    if(['cloud','box','arrow','dim','cal'].includes(d.t)&&!moved){draw();return}
+    if(d.t==='cal'){calAsk(d);return}
+    if(d.t==='dim'&&!U()){toast('Set the scale first: press Scale, then Set from two points, or confirm the scale found on the sheet')}
     if(d.t==='pen'&&d.pts.length<3){draw();return}
-    sel=d.id;await add(d);if(d.t!=='arrow'&&d.t!=='pen')showPop(d,true)};
+    sel=d.id;await add(d);if(d.t!=='arrow'&&d.t!=='pen'&&d.t!=='dim')showPop(d,true)};
+  port.addEventListener('dblclick',async e=>{if(tool==='area'&&poly&&poly.pts.length>=3){const d0={...poly};delete d0.open;poly=null;sel=d0.id;await add(d0);showPop(d0,true)}});
+  function areaHint(){toast(poly&&poly.pts.length>=3?'Tap the first point (or double-click) to close the area':'Tap each corner of the area')}
   port.addEventListener('wheel',e=>{e.preventDefault();const r=port.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top,nk=Math.min(8,Math.max(.05,k*Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015))));tx=cx-(cx-tx)*nk/k;ty=cy-(cy-ty)*nk/k;k=nk;apply()},{passive:false});
-  box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;sel=null;hidePop();setT();draw()});
+  box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;sel=null;poly=null;hidePop();setT();draw();if(tool==='area')areaHint();if((tool==='dim'||tool==='area')&&!U())scalePop()});
   box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;setT();if(sel)upd(sel,{c:col})});
   const close=()=>{removeEventListener('keydown',kd);box.remove()};
-  const kd=e=>{if(!e.target.closest('textarea,input,select')){if(e.key==='PageDown'){go(ord[pos+1]);return}if(e.key==='PageUp'){go(ord[pos-1]);return}}if(e.key==='Escape'){if(!pop.classList.contains('hide'))hidePop();else close()}if((e.key==='Delete'||e.key==='Backspace')&&sel&&can&&!e.target.closest('textarea,input'))del(sel)};addEventListener('keydown',kd);
+  const kd=e=>{if(!e.target.closest('textarea,input,select')){if(e.key==='PageDown'){go(ord[pos+1]);return}if(e.key==='PageUp'){go(ord[pos-1]);return}}if(e.key==='Escape'){if(poly){poly=null;draw();return}if(!pop.classList.contains('hide'))hidePop();else close()}if((e.key==='Delete'||e.key==='Backspace')&&sel&&can&&!e.target.closest('textarea,input'))del(sel)};addEventListener('keydown',kd);
   box.querySelector('#mvX').onclick=close;
   const go=o=>{if(o&&o.id!==it.id){close();openMarkup(o)}};box.querySelector('#mvSheet').onchange=e=>go(ord.find(x=>x.id===e.target.value));box.querySelector('#mvPrev').onclick=()=>go(ord[pos-1]);box.querySelector('#mvNext').onclick=()=>go(ord[pos+1]);box.querySelector('#mvFit').onclick=fit;box.querySelector('#mvSet').onclick=()=>{const a=sheetAtt(it);if(a)openDoc(a,{start:Number(a.page)||1,no:it.f?.sheet||'',title:(it.f?.set?it.f.set+' · ':'')+(a.name||'Drawing set')})};box.querySelector('#mvList').onclick=()=>box.classList.toggle('noside');
   const ub=box.querySelector('#mvUndo');if(ub)ub.onclick=async()=>{const u=undo.pop();if(!u){toast('Nothing to undo');return}let L=cur();if(u.add)L=L.filter(m=>m.id!==u.add);else if(u.del)L=[...L,u.set];else L=L.map(m=>m.id===u.set.id?u.set:m);sel=null;hidePop();await save(L)};
   const pb=box.querySelector('#mvPdf');if(pb)pb.onclick=async()=>{if(!canvas)return;toast('Making PDF…');try{
-    const svgS=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${mkSvg(cur(),W,H,null)}</svg>`,img=new Image();img.src=URL.createObjectURL(new Blob([svgS],{type:'image/svg+xml'}));await img.decode();
+    const svgS=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${mkSvg(cur(),W,H,null,U())}</svg>`,img=new Image();img.src=URL.createObjectURL(new Blob([svgS],{type:'image/svg+xml'}));await img.decode();
     const sc=Math.min(1,2400/Math.max(W,H)),c2=document.createElement('canvas');c2.width=Math.round(W*sc);c2.height=Math.round(H*sc);const g=c2.getContext('2d');g.drawImage(shown||canvas,0,0,c2.width,c2.height);g.drawImage(img,0,0,c2.width,c2.height);URL.revokeObjectURL(img.src);
-    const L=cur();await makePdf({land:W>H,title:cmp?`Drawing ${it.f?.sheet||''} comparison`:`Drawing ${it.f?.sheet||''} with markups`.replace('  ',' '),sub:(it.f?.title||'')+(cmp?`. ${cmp.legend}`:''),file:pdfName(`${it.f?.sheet||'sheet'}_markups`),blocks:[{img:{d:c2.toDataURL('image/jpeg',.85),w:c2.width,h:c2.height}},...(L.length?[{h:'Markup notes'},{table:{head:['#','Type','Note','Date'],w:[5,12,65,18],rows:L.map((m,i)=>[i+1,(MKT.find(t=>t[0]===m.t)||['',''])[1],m.txt||'',m.at?new Date(m.at).toLocaleDateString():''])}}]:[])]})}catch(e){toast('PDF failed: '+(e?.message||'error'))}};
+    const L=cur();await makePdf({land:W>H,title:cmp?`Drawing ${it.f?.sheet||''} comparison`:`Drawing ${it.f?.sheet||''} with markups`.replace('  ',' '),sub:(it.f?.title||'')+(cmp?`. ${cmp.legend}`:''),file:pdfName(`${it.f?.sheet||'sheet'}_markups`),blocks:[{img:{d:c2.toDataURL('image/jpeg',.85),w:c2.width,h:c2.height}},...(L.length?[{h:'Markup notes'},{table:{head:['#','Type','Note','Date'],w:[5,12,65,18],rows:L.map((m,i)=>[i+1,(MKT.find(t=>t[0]===m.t)||['',''])[1],[mval(m),m.txt||''].filter(Boolean).join(' · '),m.at?new Date(m.at).toLocaleDateString():''])}}]:[]),...(scl()?[{text:'Scale: '+scl().lab}]:[])]})}catch(e){toast('PDF failed: '+(e?.message||'error'))}};
   const cb=box.querySelector('#mvCmp'),bar=box.querySelector('#mvCmpBar');
   const show=c=>{stage.querySelectorAll('canvas').forEach(x=>x.remove());c.className='mvcv';const pv=preview(c);pv.style.width=W+'px';pv.style.height=H+'px';stage.prepend(pv);stage.prepend(c);shown=c};
   if(cb)cb.onclick=()=>{if(!canvas)return;if(!bar.classList.contains('hide')){exitCmp();return}
@@ -700,6 +732,25 @@ function openMarkup(it){
     bar.querySelector('#cmpSel').onchange=load;bar.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{mode=b.dataset.cm;bar.querySelectorAll('[data-cm]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));run()});
     bar.querySelectorAll('[data-nx]').forEach(b=>b.onclick=()=>{const st=Math.max(1,Math.round(W/1200));dx+=+b.dataset.nx*st;dy+=+b.dataset.ny*st;run()});
     bar.querySelector('#cmpX').onclick=exitCmp;cb.setAttribute('aria-pressed','true');load()};
+  async function saveSc(sc){try{await s.db.collection('items').doc(it.id).update({sc,u:Date.now()});const loc=s.items.find(i=>i.id===it.id);if(loc)loc.sc=sc;it.sc=sc}catch(e){toast('Could not save the scale: '+(e?.message||e?.code||'error'))}draw();toast(sc?'Scale set: '+sc.lab:'Scale cleared')}
+  function scalePop(){const S=scl(),r=port.getBoundingClientRect(),L=det?.list||[];
+    pop.innerHTML=`<div class="fld"><span>Drawing scale</span></div><p style="margin:0 0 8px;font-size:14px">${S?`Current: <b>${esc(S.lab)}</b>${S.how==='cal'?' (set from two points)':S.how==='sheet'?' (from the sheet, confirmed)':''}`:'No scale set for this sheet yet.'}</p>
+      ${L.length?`<p style="margin:0 0 6px;font-size:13px;color:var(--mute)">Found on the sheet${L.length>1?' (several scales; pick the one for the area you measure)':''}:</p><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${L.slice(0,5).map((x,i)=>`<button type="button" class="btn" data-ds="${i}">${esc(x.lab)}</button>`).join('')}</div>`:det?.nts?'<p style="margin:0 0 8px;font-size:13px">This sheet is marked Not to scale.</p>':det?'<p style="margin:0 0 8px;font-size:13px;color:var(--mute)">No printed scale found on this sheet.</p>':''}
+      <p style="margin:0 0 8px;font-size:12.5px;color:var(--mute)">A printed scale is only right if the PDF was not resized. Check it against a known dimension, or set it from two points.</p>
+      <div class="mvpb">${can?`${S?'<button type="button" class="btn" id="scClr">Clear</button>':''}<button type="button" class="btn pri" id="scCal">Set from two points</button>`:''}<button type="button" class="btn" id="scX">Close</button></div>`;
+    pop.classList.remove('hide');pop.style.left=Math.max(6,r.width-300)+'px';pop.style.top='10px';
+    pop.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{if(!can)return;const x=L[+b.dataset.ds];hidePop();saveSc({u:det.wIn*x.fpi,lab:x.lab,how:'sheet'})});
+    const c1=pop.querySelector('#scCal');if(c1)c1.onclick=()=>{hidePop();tool='cal';setT();draw();toast('Drag along a dimension you know, like a gridline spacing or a door width')};
+    const c2=pop.querySelector('#scClr');if(c2)c2.onclick=()=>{hidePop();saveSc(null)};pop.querySelector('#scX').onclick=hidePop}
+  function calAsk(d){const r=port.getBoundingClientRect(),p=d.pts[1];draft=null;poly=null;const tmp={...d,txt:'?'};
+    const sv=svgEl();if(sv)sv.querySelector('#mkG').innerHTML=mkSvg([...cur(),tmp],W,H,null,U());
+    pop.innerHTML=`<label class="fld"><span>How long is this line in real life?</span><input id="calIn" placeholder="e.g. 12'-6&quot; or 30'" style="width:100%;min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:6px;padding:6px 8px"></label><div class="mvpb"><button type="button" class="btn" id="calNo">Cancel</button><button type="button" class="btn pri" id="calOk">Set scale</button></div>`;
+    pop.classList.remove('hide');pop.style.left=Math.min(r.width-290,Math.max(6,p[0]*W*k+tx+12))+'px';pop.style.top=Math.min(r.height-150,Math.max(6,p[1]*H*k+ty+12))+'px';
+    const inp=pop.querySelector('#calIn');setTimeout(()=>inp.focus(),0);
+    const ok=()=>{const ft=parseLen(inp.value),L=Math.hypot(d.pts[1][0]-d.pts[0][0],(d.pts[1][1]-d.pts[0][1])*H/W);if(!(ft>0)||!(L>0)){toast('Enter a length like 12\'-6" or 30\'');inp.focus();return}hidePop();tool='dim';setT();saveSc({u:ft/L,lab:`2 points (${ftIn(ft)})`,how:'cal'})};
+    pop.querySelector('#calOk').onclick=ok;inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok()}};pop.querySelector('#calNo').onclick=()=>{hidePop();tool='dim';setT();draw()}}
+  {const sb2=box.querySelector('#mvScale');if(sb2)sb2.onclick=scalePop}
+  detectScale(a).then(x=>{det=x;scaleBtn()});
   function exitCmp(){bar.classList.add('hide');requestAnimationFrame(fit);bar.innerHTML='';cmp=null;if(canvas)show(canvas);if(cb)cb.setAttribute('aria-pressed','false')}
   setT();
   sheetCanvas(a).then(c=>{canvas=c;shown=c;W=c.width;H=c.height;c.className='mvcv';stage.innerHTML='';stage.style.width=W+'px';stage.style.height=H+'px';stage.appendChild(c);const pv=preview(c);pv.style.width=W+'px';pv.style.height=H+'px';stage.insertBefore(pv,c.nextSibling);
