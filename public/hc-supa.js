@@ -212,24 +212,24 @@
 
   /* ---------------- sign-in screen ---------------- */
   const css = `
-  #hcAuth{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#2f3438;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px}
+  #hcAuth{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#2a2e32;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:16px}
   #hcAuth .card{background:#fff;color:#1d2125;border-radius:14px;max-width:380px;width:100%;padding:26px 24px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
   #hcAuth img{display:block;max-width:220px;margin:0 auto 6px}
   #hcAuth h1{font-size:18px;margin:10px 0 14px;text-align:center}
-  #hcAuth label{display:block;font-size:13px;margin:10px 0 4px;color:#2f3438}
+  #hcAuth label{display:block;font-size:13px;margin:10px 0 4px;color:#2a2e32}
   #hcAuth input,#hcAuth select{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #c9cdd2;border-radius:8px;font-size:16px}
-  #hcAuth button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:8px;background:#008577;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+  #hcAuth button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:8px;background:#00756a;color:#fff;font-size:16px;font-weight:600;cursor:pointer}
   #hcAuth button[disabled]{opacity:.6}
   #hcAuth .links{display:flex;justify-content:space-between;margin-top:12px;font-size:13px}
   #hcAuth a{color:#00808a;cursor:pointer}
   #hcAuth .msg{margin-top:12px;font-size:13px;color:#b3261e;min-height:1em}
   #hcAuth .ok{color:#0a7a4b}
-  #hcAcct{position:fixed;left:10px;bottom:10px;z-index:2147482000;background:#1d2125;color:#fff;border:1px solid #ff8f6b;border-radius:999px;padding:6px 12px;font:13px system-ui,sans-serif;cursor:pointer;opacity:.9}
+  #hcAcct{position:fixed;left:10px;bottom:10px;z-index:2147482000;background:#1d2125;color:#fff;border:1px solid #c6f432;border-radius:999px;padding:6px 12px;font:13px system-ui,sans-serif;cursor:pointer;opacity:.9}
   #hcPanel{position:fixed;left:10px;bottom:48px;z-index:2147482001;background:#fff;color:#1d2125;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);width:min(380px,calc(100vw - 20px));max-height:70vh;overflow:auto;padding:16px;font:14px/1.4 system-ui,sans-serif}
   #hcPanel h3{margin:0 0 6px;font-size:15px}#hcPanel .sub{color:#5f656b;font-size:12px;margin-bottom:10px}
   #hcPanel table{width:100%;border-collapse:collapse;font-size:13px}#hcPanel td{padding:5px 2px;border-top:1px solid #eee;vertical-align:middle}
   #hcPanel input,#hcPanel select{padding:7px;border:1px solid #c9cdd2;border-radius:6px;font-size:14px}
-  #hcPanel button{padding:7px 12px;border:0;border-radius:6px;background:#008577;color:#fff;cursor:pointer;font-size:13px}
+  #hcPanel button{padding:7px 12px;border:0;border-radius:6px;background:#00756a;color:#fff;cursor:pointer;font-size:13px}
   #hcPanel button.ghost{background:#eef0f2;color:#1d2125}
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -285,7 +285,7 @@
   }
 
   function createCompanyScreen(user) {
-    const el = screen(`<h1>Set up your company</h1><p style="font-size:14px;color:#2f3438;margin:0">You're signed in as ${esc(user.email)}. If your company already uses HubConst, ask its admin to invite this email. Otherwise, start your company here.</p>
+    const el = screen(`<h1>Set up your company</h1><p style="font-size:14px;color:#2a2e32;margin:0">You're signed in as ${esc(user.email)}. If your company already uses HubConst, ask its admin to invite this email. Otherwise, start your company here.</p>
       <form id="hcF"><label for="hcC">Company name</label><input id="hcC" required><button type="submit">Start my company</button></form>
       <div class="links"><a id="hcOut">Sign out</a><a id="hcRe">I was invited, check again</a></div><div class="msg" id="hcMsg"></div>`);
     el.querySelector('#hcOut').onclick = () => sb.auth.signOut();
