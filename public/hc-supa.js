@@ -224,6 +224,21 @@
   #hcAuth a{color:#00808a;cursor:pointer}
   #hcAuth .msg{margin-top:12px;font-size:13px;color:#b3261e;min-height:1em}
   #hcAuth .ok{color:#0a7a4b}
+  #hcAuth .pic{display:none}
+  @media (min-width:900px){
+    #hcAuth{padding:0;display:grid;grid-template-columns:minmax(400px,34%) 1fr;align-items:stretch;background:#fff}
+    #hcAuth .side{display:flex;align-items:center;justify-content:center;padding:40px 48px;background:#fff;border-right:6px solid #c6f432;overflow:auto}
+    #hcAuth .card{box-shadow:none;border:0;border-radius:0;padding:0;max-width:360px;background:transparent}
+    #hcAuth img{margin:0 0 18px;max-width:240px}
+    #hcAuth h1{text-align:left;font-size:22px;color:#000}
+    #hcAuth label{font-weight:600;color:#000}
+    #hcAuth input,#hcAuth select{border-color:#8f999d;padding:12px 13px}
+    #hcAuth .pic{display:block;position:relative;background:#2a2e32 url(/signin-photo.jpg) center/cover no-repeat}
+    #hcAuth .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,23,26,.9) 0%,rgba(20,23,26,.55) 30%,rgba(20,23,26,0) 50%)}
+    #hcAuth .cap{position:absolute;left:48px;right:48px;top:44px;z-index:1;color:#fff;font:700 clamp(28px,3vw,44px)/1.1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+    #hcAuth .cap b{color:#c6f432}
+    #hcAuth .cap small{display:block;margin-top:10px;font-size:16px;font-weight:500;color:#e3e7e9}
+  }
   #hcAcct{position:fixed;left:10px;bottom:10px;z-index:2147482000;background:#1d2125;color:#fff;border:1px solid #c6f432;border-radius:999px;padding:6px 12px;font:13px system-ui,sans-serif;cursor:pointer;opacity:.9}
   #hcPanel{position:fixed;left:10px;bottom:48px;z-index:2147482001;background:#fff;color:#1d2125;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.3);width:min(380px,calc(100vw - 20px));max-height:70vh;overflow:auto;padding:16px;font:14px/1.4 system-ui,sans-serif}
   #hcPanel h3{margin:0 0 6px;font-size:15px}#hcPanel .sub{color:#5f656b;font-size:12px;margin-bottom:10px}
@@ -237,7 +252,7 @@
   function screen(html) {
     let el = document.getElementById('hcAuth');
     if (!el) { el = document.createElement('div'); el.id = 'hcAuth'; (document.body || document.documentElement).appendChild(el); }
-    el.innerHTML = `<div class="card"><img src="/hubconst-logo.png" alt="HubConst">${html}</div>`;
+    el.innerHTML = `<div class="side"><div class="card"><img src="/hubconst-logo.png" alt="HubConst">${html}</div></div><div class="pic" aria-hidden="true"><div class="cap">Build Better.<br><b>Manage Smarter.</b><small>RFIs, submittals, drawings, bids and daily logs for every jobsite.</small></div></div>`;
     return el;
   }
   const closeScreen = () => document.getElementById('hcAuth')?.remove();

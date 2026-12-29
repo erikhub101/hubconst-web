@@ -12,3 +12,6 @@ HubConst ("Build Better. Manage Smarter.") as a hosted web app: static site on V
 - `api/send-mail.js`: signed-in Admin / Project team send email through Resend. From `MAIL_FROM` (default notifications@hubconst.com), Reply-To = the sender. Bidders always go as BCC.
 - `api/bid-reminders.js`: daily Vercel Cron (12:00 UTC) emails bid reminders that are due, for bid packages whose invitations were sent with "Send now".
 - Vercel environment variables (Settings > Environment Variables, never in the repo): `RESEND_API_KEY`, `SUPABASE_SECRET_KEY` (Supabase > Project Settings > API Keys > Secret key), `CRON_SECRET` (any long random text). Optional: `MAIL_FROM`, `REMINDER_TZ` (default America/Chicago).
+
+## Sign-in photo
+`public/signin-photo.jpg`: construction crew on a deck, from Unsplash (photo-1541888946425-d81bb19240f5), free for commercial use under the Unsplash License (https://unsplash.com/license). Shown on desktop sign-in only (900px wide and up).
