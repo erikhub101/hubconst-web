@@ -224,7 +224,21 @@
   #hcAuth a{color:#00808a;cursor:pointer}
   #hcAuth .msg{margin-top:12px;font-size:13px;color:#b3261e;min-height:1em}
   #hcAuth .ok{color:#0a7a4b}
-  #hcAuth .pic{display:none}
+  @media (max-width:899px){
+    #hcAuth{padding:0;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;background:#fff;overflow:auto}
+    #hcAuth .pic{display:block;order:-1;position:relative;flex:none;height:34vh;min-height:200px;background:#2a2e32 url(/signin-photo.jpg) 62% 70%/cover no-repeat}
+    #hcAuth .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,23,26,.88) 0%,rgba(20,23,26,.45) 55%,rgba(20,23,26,.1) 100%)}
+    #hcAuth .cap{position:absolute;left:22px;right:22px;top:max(22px,env(safe-area-inset-top));z-index:1;color:#fff;font:700 28px/1.1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+    #hcAuth .cap b{color:#c6f432}#hcAuth .cap small{display:none}
+    #hcAuth .side{flex:1;background:#fff;border-top:6px solid #c6f432;margin-top:-18px;border-radius:18px 18px 0 0;position:relative;z-index:2;padding:22px 22px max(24px,env(safe-area-inset-bottom))}
+    #hcAuth .card{box-shadow:none;border:0;border-radius:0;padding:0;max-width:440px;margin:0 auto;background:transparent}
+    #hcAuth img{margin:0 0 10px;max-width:200px}
+    #hcAuth h1{text-align:left;font-size:22px;color:#000;margin:6px 0 10px}
+    #hcAuth label{font-weight:600;color:#000;font-size:15px}
+    #hcAuth input,#hcAuth select{border-color:#8f999d;padding:13px;font-size:17px}
+    #hcAuth button{padding:15px;font-size:17px}
+    #hcAuth .links{font-size:15px;font-weight:600}
+  }
   @media (min-width:900px){
     #hcAuth{padding:0;display:grid;grid-template-columns:minmax(400px,34%) 1fr;align-items:stretch;background:#fff}
     #hcAuth .side{display:flex;align-items:center;justify-content:center;padding:40px 48px;background:#fff;border-right:6px solid #c6f432;overflow:auto}
